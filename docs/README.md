@@ -1,6 +1,6 @@
 # Documentación APH · Cruz Roja Ecuatoriana
 
-**Edición documental 1.1 — 25 de noviembre de 2026.** Implementación revisada: commit 6fa336e y correcciones posteriores. Documentación del sistema Laravel/MySQL existente, sin alterar lógica ni registros. Los documentos describen el piloto y un procedimiento de despliegue propuesto; no acreditan un despliegue productivo ni certificación.
+**Edición documental 1.2 — 2 de diciembre de 2026.** Incorpora la [revisión técnica para despliegue institucional](revision-tecnologia-2026-12.md): hasta su nueva evaluación, la aplicación solo se usa con datos ficticios. Edición anterior, 1.1 — 25 de noviembre de 2026. Implementación revisada: commit 6fa336e y correcciones posteriores. Documentación del sistema Laravel/MySQL existente, sin alterar lógica ni registros. Los documentos describen el piloto y un procedimiento de despliegue propuesto; no acreditan un despliegue productivo ni certificación.
 
 ## Lectura por audiencia
 
@@ -10,7 +10,7 @@
 | Desarrollo | [Arquitectura](arquitectura.md), [rutas y permisos](rutas-y-permisos.md), [dependencias](dependencias.md) |
 | Datos | [Diccionario MySQL](base-de-datos/esquema.md), [ERD y relaciones](base-de-datos/relaciones.md), [JSON de ficha](base-de-datos/ficha-json.md) |
 | Servidores | [Instalación VPS](instalacion-vps.md), [configuración](configuracion.md), [operaciones y recuperación](operaciones.md) |
-| Seguridad y revisión | [Seguridad vigente](seguridad.md), [calidad y trazabilidad](calidad-y-trazabilidad.md) |
+| Seguridad y revisión | [Seguridad vigente](seguridad.md), [calidad y trazabilidad](calidad-y-trazabilidad.md), [revisión técnica para despliegue institucional](revision-tecnologia-2026-12.md) (2 dic 2026) |
 | Mantenimiento/GitHub | [Repositorio](repositorio-y-mantenimiento.md), [CHANGELOG](../CHANGELOG.md), [estado de entrega](estado-documentacion.md) |
 
 ## Alcance de la entrega

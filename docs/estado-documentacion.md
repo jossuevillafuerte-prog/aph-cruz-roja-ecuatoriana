@@ -1,6 +1,6 @@
 # Estado de entrega documental
 
-Actualizado: 25 de noviembre de 2026, tras las correcciones de la auditoría. Se completó el paquete documental del sistema actual; la aceptación operativa institucional continúa pendiente.
+Actualizado: 2 de diciembre de 2026, tras la revisión técnica para despliegue institucional (evaluación desfavorable hasta corregir los hallazgos T1–T9). Se completó el paquete documental del sistema actual; la aceptación operativa institucional continúa pendiente.
 
 | Requisito solicitado | Entrega |
 | --- | --- |
@@ -19,6 +19,7 @@ Actualizado: 25 de noviembre de 2026, tras las correcciones de la auditoría. Se
 | Calidad, pruebas y normas | calidad-y-trazabilidad.md, evidencia y plan de aceptación |
 | GitHub/README/.gitignore/.env.example/CHANGELOG | Archivos existentes y repositorio-y-mantenimiento.md |
 | Índice y control de documentación | docs/README.md y esta matriz |
+| Revisión para servidor institucional | revision-tecnologia-2026-12.md: observaciones de Tecnología verificadas, estado actual frente a corrección y plan por fases |
 
 ## Condiciones aún abiertas
 

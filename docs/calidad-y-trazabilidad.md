@@ -93,7 +93,8 @@ ISO/IEC/IEEE 26514:2022 orienta la información para usuarios: audiencia definid
 | Credenciales privilegiadas | Cuenta nacional y revocación | Custodia, recuperación de administrador y responsable suplente. |
 | Infraestructura aún local | Guías de despliegue/operación preparadas | Ensayo real, dominio, SMTP, backups y aprobación. |
 | Caducidad con cambios sin guardar | Aviso previo y pausa recuperable durante 30 minutos en la misma pestaña | Formación y evaluación de impacto operativo. |
-| Datos de prueba | demo_lote se conserva al editar; Excel y panel todavía los incluyen | Retiro o segregación antes de incorporar datos clínicos reales. |
+| Datos de prueba | demo_lote se conserva al editar; Excel y panel todavía los incluyen | Retiro o segregación antes de incorporar datos clínicos reales (revisión D5). |
+| Evaluación de Tecnología (2 dic 2026) | Desfavorable; solo datos ficticios | Fases 1–5 de [revision-tecnologia-2026-12.md](revision-tecnologia-2026-12.md) y nueva evaluación. |
 
 ## Fuentes oficiales y alcance
 

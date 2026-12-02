@@ -13,7 +13,7 @@ Revisión técnica documental: 25 de noviembre de 2026. Sustituye las referencia
 | Intentos | Cinco fallos por usuario y 50 por IP en cinco minutos. El usuario debe coincidir exactamente, también en tildes. Mensaje de login genérico. |
 | Sesión | MySQL, payload cifrado, ID rotado al autenticar; credencial derivada de hash/revisión. |
 | Tiempo | Aviso a ocho minutos, expiración a diez de inactividad y ocho horas absolutas. Con cambios sin guardar, la pantalla se pausa y la ficha se recupera al reingresar con el mismo usuario; los datos quedan solo en la memoria de esa pestaña durante 30 minutos. |
-| Borradores | Tabla `drafts`, cifrados con APP_KEY, por cuenta y ficha dentro de su provincia. Máximo 64 KB, borrados al guardar la ficha y purgados a los 7 días. El autoguardado no renueva la inactividad de la sesión. |
+| Borradores | Tabla `drafts`, cifrados con APP_KEY, por cuenta y ficha dentro de su provincia. Máximo 64 KB, borrados al guardar la ficha y ocultos a los 7 días. Los vencidos solo se eliminan de la tabla cuando se guarda otro borrador; la purga programada está pendiente ([revisión T3](revision-tecnologia-2026-12.md)). Dos fichas nuevas abiertas a la vez comparten borrador (T4). El autoguardado no renueva la inactividad de la sesión. |
 | Cookies | HttpOnly, SameSite Strict, Secure en producción, sin contraseña almacenada. HTTP local tiene excepción explícita. |
 | Logout | POST+CSRF, invalidación de sesión y renovación de token; comunicación entre pestañas. |
 | Autorización | Middleware nacional y consultas limitadas por provincia; edición/eliminación de cualquier ficha del ámbito, con auditoría. |

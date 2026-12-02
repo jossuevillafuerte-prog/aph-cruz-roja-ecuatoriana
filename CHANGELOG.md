@@ -2,6 +2,15 @@
 
 Formato inspirado en Keep a Changelog. El proyecto aún no tiene versiones etiquetadas; se registran entregas por fecha.
 
+## [Sin publicar como versión] — 2026-12-02
+
+Solo documentación; el código de la aplicación no cambia.
+
+### Añadido
+- `docs/revision-tecnologia-2026-12.md`: verificación de las observaciones de Tecnología (T1–T9) y hallazgos propios (D1–D5), con el estado actual, la corrección propuesta y un plan por fases. La aplicación queda limitada a datos ficticios hasta una nueva evaluación.
+### Corregido
+- `docs/seguridad.md` decía que los borradores se purgan a los 7 días. Se ocultan a esa edad, pero solo se eliminan cuando se guarda otro borrador.
+
 ## [Sin publicar como versión] — 2026-11-26
 
 Requiere ejecutar `php artisan migrate` (tabla `registration_requests`). Variable nueva opcional: `APH_POWERBI_URL`.
