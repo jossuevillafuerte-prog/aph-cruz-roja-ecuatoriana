@@ -113,4 +113,22 @@ class RegistrationRequestTest extends TestCase
         $this->assertDatabaseHas('registration_requests', ['id' => $id, 'status' => 'rejected']);
         $this->assertDatabaseMissing('accounts', ['username' => 'ana.perez']);
     }
+
+    public function test_full_name_longer_than_the_account_column_is_rejected_before_approval(): void
+    {
+        $this->post('/register', ['first_name' => str_repeat('a', 100), 'last_name' => str_repeat('b', 100)] + $this->form)
+            ->assertRedirect('/register')->assertSessionHasErrors(['last_name' => 'El nombre completo admite hasta 200 caracteres.']);
+        $this->assertDatabaseCount('registration_requests', 0);
+
+        $this->post('/register', ['first_name' => str_repeat('a', 100), 'last_name' => str_repeat('b', 99)] + $this->form)->assertRedirect(route('login'));
+        $this->signIn($this->admin);
+        $this->post('/users/requests/'.DB::table('registration_requests')->value('id').'/approve', ['_token' => csrf_token()]);
+        $this->assertDatabaseHas('accounts', ['username' => 'ana.perez', 'name' => str_repeat('a', 100).' '.str_repeat('b', 99)]);
+
+        // Una solicitud guardada antes de esta validación se rechaza con aviso, sin error del servidor.
+        $old = DB::table('registration_requests')->insertGetId(['first_name' => str_repeat('c', 100), 'last_name' => str_repeat('d', 100), 'username' => 'otra.persona', 'email' => 'otra@azuay.cruzroja.org.ec', 'province' => 'azuay', 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
+        $this->post('/users/requests/'.$old.'/approve', ['_token' => csrf_token()])->assertRedirect(route('users.index'))->assertSessionHasErrors('registration');
+        $this->assertDatabaseHas('registration_requests', ['id' => $old, 'status' => 'rejected']);
+        $this->assertDatabaseMissing('accounts', ['username' => 'otra.persona']);
+    }
 }

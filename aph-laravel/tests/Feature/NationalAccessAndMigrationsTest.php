@@ -56,7 +56,7 @@ class NationalAccessAndMigrationsTest extends TestCase
         $this->get('/national?view=atenciones&province=pichincha')->assertOk()->assertSee('/?vista=exportar&amp;province=pichincha', false)->assertSee('/?vista=geojson&amp;province=pichincha', false);
         $coordinates = $this->get('/?vista=geojson&province=pichincha')->assertOk()->json('features.*.geometry.coordinates');
         $this->assertSame([[-79.5, -0.5]], $coordinates);
-        $this->get('/?vista=exportar&province=pichincha')->assertOk()->assertHeader('Content-Disposition', 'attachment; filename="BDAPH-pichincha-piloto.xlsx"');
+        $this->get('/?vista=exportar&province=pichincha')->assertOk()->assertHeader('Content-Disposition', 'attachment; filename="BDAPH-pichincha-piloto-sin-identificacion.xlsx"');
         foreach (['/?vista=exportar', '/?vista=geojson', '/?vista=exportar&province=invalid', '/?vista=geojson&province[]=azuay'] as $url) {
             $this->get($url)->assertRedirect('/national?view=atenciones')->assertSessionHas('notice');
         }
@@ -71,7 +71,7 @@ class NationalAccessAndMigrationsTest extends TestCase
         $this->closedAttention('pichincha', -0.5);
         $this->signIn('technician', 'azuay');
         $this->assertSame([[-79.5, -2.5]], $this->get('/?vista=geojson&province=pichincha')->assertOk()->json('features.*.geometry.coordinates'));
-        $this->get('/?vista=exportar&province=pichincha')->assertOk()->assertHeader('Content-Disposition', 'attachment; filename="BDAPH-azuay-piloto.xlsx"');
+        $this->get('/?vista=exportar&province=pichincha')->assertOk()->assertHeader('Content-Disposition', 'attachment; filename="BDAPH-azuay-piloto-sin-identificacion.xlsx"');
         $this->get('/?vista=nueva&province=pichincha')->assertOk()->assertSee('name="_province" value="azuay"', false);
         $this->get('/?vista=cie&q=diabetes')->assertOk();
     }

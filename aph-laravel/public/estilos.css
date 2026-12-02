@@ -64,6 +64,9 @@ h1 { font-size: clamp(1.7rem, 4vw, 2.5rem); margin: 0; }
 .filter-bar strong { font-size: 1.125rem; line-height: 1.2; }
 .export-actions { justify-content: flex-end; }
 .export-actions .button { font-size: .82rem; }
+.export-complete { margin-top: .75rem; font-size: .9rem; }
+.export-complete summary { cursor: pointer; font-weight: 600; }
+.export-complete p { max-width: 70ch; margin: .5rem 0; }
 .dashboard-trend h2, .dashboard-breakdowns h2 { margin: 0; font-size: 1.15rem; }
 .trend-chart { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .5rem; padding: 0; margin: 1rem 0 0; list-style: none; }
 .trend-chart li { display: grid; grid-template-rows: 1.4rem 6.5rem auto; gap: .25rem; justify-items: center; text-align: center; font-size: .8rem; }

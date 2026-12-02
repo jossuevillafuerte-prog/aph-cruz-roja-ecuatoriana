@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Security\RecordCipher;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use PDO;
@@ -37,6 +38,9 @@ class ImportPilot extends Command
                     throw new \RuntimeException('Conteo incorrecto: '.$table);
                 }$this->info($table.': '.count($rows));
             }
+            // El piloto guardaba todo en claro: se cifra en la misma transacción.
+            $sealed = RecordCipher::sealStoredRows();
+            $this->info('Cifrado: '.$sealed['atenciones'].' fichas y '.$sealed['cambios'].' cambios.');
         });
         $this->info('Importación completada. Sesiones antiguas no importadas.');
 

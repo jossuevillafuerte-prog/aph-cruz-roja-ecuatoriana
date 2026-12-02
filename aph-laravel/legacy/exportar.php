@@ -2,13 +2,19 @@
 
 declare(strict_types=1);
 
+/** Columnas que identifican a la persona o narran su caso: se omiten salvo exportación completa explícita. */
+const EXPORT_IDENTIFYING_FIELDS = ['L', 'N', 'H', 'T', 'AD', 'X'];
+
+/** Las fichas de demostración (con `demo_lote`) no salen en exportaciones ni en el panel. */
+const NOT_DEMO = "JSON_EXTRACT(datos, '$.demo_lote') IS NULL";
+
 function exportLocations(PDO $db, string $province, string $provinceName): never
 {
-    $query = $db->prepare("SELECT id, datos FROM atenciones WHERE estado='Cerrada' AND provincia=? AND eliminado IS NULL ORDER BY id");
+    $query = $db->prepare("SELECT id, datos FROM atenciones WHERE estado='Cerrada' AND provincia=? AND eliminado IS NULL AND ".NOT_DEMO.' ORDER BY id');
     $query->execute([$province]);
     $features = [];
     foreach ($query as $record) {
-        $data = json_decode($record['datos'], true, 512, JSON_THROW_ON_ERROR);
+        $data = decodeRecord($record['datos']);
         foreach (array_keys(LOCATIONS) as $type) {
             $lat = $data[$type.'_lat'] ?? null;
             $lon = $data[$type.'_lon'] ?? null;
@@ -29,8 +35,9 @@ function exportLocations(PDO $db, string $province, string $provinceName): never
     aphExit();
 }
 
-function exportWorkbook(PDO $db, string $province, string $provinceName): never
+function exportWorkbook(PDO $db, string $province, string $provinceName, bool $complete = false): never
 {
+    $omitted = $complete ? [] : EXPORT_IDENTIFYING_FIELDS;
     $path = tempnam(sys_get_temp_dir(), 'aph');
     if ($path === false) {
         throw new RuntimeException('No se pudo crear el archivo de exportación.');
@@ -53,17 +60,17 @@ function exportWorkbook(PDO $db, string $province, string $provinceName): never
         $zip->addFromString('xl/_rels/workbook.xml.rels', "<Relationships xmlns=\"$relationships\"><Relationship Id=\"rId1\" Type=\"$office/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>");
         $xml = "<worksheet xmlns=\"$sheet\"><sheetData>".sheetRow(FIELDS, 1);
         $row = 2;
-        $query = $db->prepare("SELECT datos FROM atenciones WHERE estado='Cerrada' AND provincia=? AND eliminado IS NULL ORDER BY id");
+        $query = $db->prepare("SELECT datos FROM atenciones WHERE estado='Cerrada' AND provincia=? AND eliminado IS NULL AND ".NOT_DEMO.' ORDER BY id');
         $query->execute([$province]);
         foreach ($query as $record) {
-            $xml .= sheetRow(json_decode($record['datos'], true, 512, JSON_THROW_ON_ERROR), $row++);
+            $xml .= sheetRow(array_diff_key(decodeRecord($record['datos']), array_flip($omitted)), $row++);
         }
         $zip->addFromString('xl/worksheets/sheet1.xml', $xml.'</sheetData></worksheet>');
         if (! $zip->close()) {
             throw new RuntimeException('No se pudo finalizar el archivo de exportación.');
         }
         aphHeader('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        aphHeader('Content-Disposition: attachment; filename="BDAPH-'.$province.'-piloto.xlsx"');
+        aphHeader('Content-Disposition: attachment; filename="BDAPH-'.$province.'-piloto'.($complete ? '' : '-sin-identificacion').'.xlsx"');
         readfile($path);
     } finally {
         unlink($path);

@@ -7,7 +7,7 @@ Plantilla: `aph-laravel/.env.example`. Nunca publicar .env, APP_KEY, contraseña
 | APP_NAME | Nombre de aplicación | APH Cruz Roja | Nombre institucional |
 | APP_ENV | Activa controles de entorno | local | production |
 | APP_DEBUG | Detalle de errores | Solo local aislado | false |
-| APP_KEY | Cifrado y HMAC | Generar una vez | Clave privada estable, respaldada |
+| APP_KEY | Cifrado de sesiones, borradores, campos clínicos e historial; HMAC | Generar una vez | Clave privada estable, respaldada fuera del servidor: sin ella no se recuperan los datos cifrados |
 | APP_URL | URLs absolutas/activación | http://127.0.0.1:8090 | URL pública HTTPS pendiente |
 | APP_LOCALE / APP_FALLBACK_LOCALE | Idioma de los mensajes de validación | es (lang/es/validation.php) | es |
 | DB_CONNECTION | Driver | mysql | mysql |
@@ -33,6 +33,8 @@ Plantilla: `aph-laravel/.env.example`. Nunca publicar .env, APP_KEY, contraseña
 | APH_INVITATIONS_ENABLED | Permite envío de activaciones | false | true solo después de prueba real |
 | APH_MAP_TILES / ATTRIBUTION | Teselas y atribución | OSM de referencia | Proveedor aprobado y capacidad evaluada |
 | APH_REVERSE_URL | Endpoint inverso opcional | Default Nominatim | Se lee vía getenv; configurar entorno FPM al sobrescribir |
+| APH_REVERSE_GEOCODING | Dirección automática desde el punto marcado | true | `false` si la institución no aprueba enviar coordenadas al proveedor |
+| APH_REVERSE_PRECISION | Decimales de las coordenadas enviadas al proveedor (2–5) | 3 (≈ 110 m) | Según decisión institucional; las coordenadas guardadas no se redondean |
 | AWS_*, REDIS_*, MEMCACHED_HOST, BROADCAST_CONNECTION | Opciones de plantilla | No necesarias para piloto | No son servicios implementados por el solo hecho de figurar en .env |
 | VITE_APP_NAME | Build Vite opcional | Nombre | Solo si se construye ese frontend |
 

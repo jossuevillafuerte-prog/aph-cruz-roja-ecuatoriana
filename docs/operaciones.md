@@ -23,7 +23,7 @@ La persona que aprueba acceso a datos no debe quedar sustituida por una bandera 
 
 ## Qué respaldar
 
-Base MySQL (incluye fichas, historial, recursos, avatares y cuentas), APP_KEY y .env en almacén cifrado separado, configuración de servidor/TLS, catálogos y versión de código. Los hashes de contraseñas y los logs también requieren protección. GitHub conserva código, no sustituye respaldo de base ni secretos.
+Base MySQL (incluye fichas, historial, recursos, avatares y cuentas), APP_KEY y .env en almacén cifrado separado (sin la APP_KEY no se descifran los campos clínicos ni el historial de una copia), configuración de servidor/TLS, catálogos y versión de código. Los hashes de contraseñas y los logs también requieren protección. GitHub conserva código, no sustituye respaldo de base ni secretos.
 
 Definir RPO (pérdida máxima tolerable) y RTO (tiempo máximo de recuperación) antes de fijar frecuencia. Una copia nocturna sola no garantiza un RPO menor de 24 horas. Si se requiere recuperación a punto en el tiempo, configurar y probar binlogs y su retención; no están entregados como servicio activo.
 

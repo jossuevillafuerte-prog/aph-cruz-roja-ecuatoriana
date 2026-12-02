@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+use App\Security\RecordCipher;
 use App\Security\Security;
 use App\Services\AttentionDrafts;
 use App\Support\Asset;
@@ -83,7 +84,7 @@ if ($view === 'cie') {
     aphExit();
 }
 if ($view === 'exportar') {
-    exportWorkbook($db, $province, $territory['nombre']);
+    exportWorkbook($db, $province, $territory['nombre'], ($_GET['completo'] ?? '') === '1');
 }
 if ($view === 'geojson') {
     exportLocations($db, $province, $territory['nombre']);
@@ -122,7 +123,7 @@ if (($deleteView || $printView) && ! $record) {
     aphExit('Atención no encontrada.');
 }
 $editing = $view === 'nueva' || $record;
-$data = $record ? json_decode($record['datos'], true, 512, JSON_THROW_ON_ERROR) + array_fill_keys(array_keys(FIELDS), '') : [];
+$data = $record ? decodeRecord($record['datos']) + array_fill_keys(array_keys(FIELDS), '') : [];
 $savedData = $data;
 if (! $record && $_SERVER['REQUEST_METHOD'] !== 'POST') {
     $data['B'] = date('Y-m-d');
@@ -134,6 +135,8 @@ $errors = [];
 $reason = '';
 $formVersion = (string) ($record['version'] ?? 0);
 $requestId = Str::isUuid($_POST['solicitud'] ?? null) ? strtolower($_POST['solicitud']) : (string) Str::uuid();
+// Identificador del formulario abierto: separa los borradores de dos pestañas de la misma cuenta.
+$formId = $record ? (Str::isUuid($_POST['borrador'] ?? null) ? strtolower($_POST['borrador']) : (string) Str::uuid()) : $requestId;
 $closed = ($record['estado'] ?? '') === 'Cerrada';
 $catalog = $editing ? catalog($territory) : [];
 $resourceInput = $resource ?? ['tipo' => 'Ambulancia'];
@@ -247,7 +250,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     default => 'Actualización de atención pendiente',
                 };
                 $id = save($db, $province, $record ?: null, $data, $nextState, $reason !== '' ? $reason : $defaultReason, $resourceId, $account, $responsibleId, $requestId);
-                AttentionDrafts::forget((int) $user->id, $record ? AttentionDrafts::recordKey((int) $record['id']) : AttentionDrafts::newKey($province));
+                if ($record) {
+                    AttentionDrafts::forgetRecord((int) $user->id, (int) $record['id']);
+                } else {
+                    AttentionDrafts::forget((int) $user->id, AttentionDrafts::newKey($province, $formId));
+                    AttentionDrafts::forget((int) $user->id, 'nueva:'.$province);
+                }
                 aphHeader('Location: ?id='.$id.'&guardado=1&'.$request->attributes->get('attention_return_context'), true, 303);
                 aphExit();
             } catch (DomainException $error) {
@@ -426,11 +434,15 @@ if ($isAdmin) {
         <a class="button" href="?vista=exportar"><?= icon('download') ?> Exportar cerradas a Excel</a>
         <a class="button" href="?vista=geojson"><?= icon('pin') ?> Exportar ubicaciones (GeoJSON)</a>
     </div>
+    <details class="export-complete"><summary>Exportar con datos identificativos</summary>
+        <p>El Excel normal no incluye nombre, documento, dirección, diagnóstico descrito, observaciones ni médico de recepción. Descarga la versión completa solo si tu tarea la exige: queda registrada y, fuera del sistema, eres responsable de custodiar el archivo.</p>
+        <a class="button" href="?vista=exportar&amp;completo=1"><?= icon('download') ?> Descargar Excel completo</a>
+    </details>
     </div><div class="card table"><table>
         <thead><tr><th>Hoja de atención</th><th>Fecha</th><th>Cantón</th><th>Código APH</th><th>Estado</th><th>Acciones</th></tr></thead>
         <tbody>
         <?php foreach ($records as $item) {
-            $values = json_decode($item['datos'], true, 512, JSON_THROW_ON_ERROR) + array_fill_keys(array_keys(FIELDS), '');
+            $values = decodeRecord($item['datos']) + array_fill_keys(array_keys(FIELDS), '');
             ?>
             <tr class="<?= $item['estado'] === 'Pendiente' ? 'attention-pending' : '' ?>"><td><a href="?id=<?= h($item['id']) ?>&amp;return_estado=<?= h($filter) ?>&amp;return_page=<?= h($page) ?>"><?= h($values['K'] ?: 'Sin número de hoja') ?></a></td>
             <td><?= h($values['B']) ?></td><td><?= h($values['G'] ?: '—') ?></td>
@@ -455,13 +467,13 @@ if ($isAdmin) {
     <?php if (isset($_GET['guardado']) && ! $errors) { ?><p class="success" role="status">Atención guardada.</p><?php } ?>
     <?= errorSummary($errors, [...array_merge(...array_values($groups)), 'motivo']) ?>
     <?php
-    $draftKey = $record ? AttentionDrafts::recordKey((int) $record['id']) : AttentionDrafts::newKey($province);
-    $draft = $_SERVER['REQUEST_METHOD'] === 'POST' ? null : AttentionDrafts::find((int) $user->id, $draftKey);
+    $draftKey = $record ? AttentionDrafts::recordKey((int) $record['id'], $formId) : AttentionDrafts::newKey($province, $formId);
+    $draft = $_SERVER['REQUEST_METHOD'] === 'POST' ? null : AttentionDrafts::find((int) $user->id, $record ? 'atencion:'.(int) $record['id'] : 'nueva:'.$province);
     ?>
-    <form method="post" data-closing="<?= h(json_encode(array_combine($closingKeys = array_values(array_diff(REQUIRED_TO_CLOSE, ['Y'])), array_map('fieldLabel', $closingKeys)) + ['N' => fieldLabel('N')], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)) ?>" data-draft-key="<?= h($draftKey) ?>" data-draft-version="<?= h($formVersion) ?>"<?= $draft ? ' data-draft="'.h(json_encode(['fields' => $draft['fields'], 'version' => $draft['version'], 'saved_at' => date('d/m/Y H:i', strtotime($draft['saved_at']))], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)).'"' : '' ?>>
+    <form method="post" data-closing="<?= h(json_encode(array_combine($closingKeys = array_values(array_diff(REQUIRED_TO_CLOSE, ['Y'])), array_map('fieldLabel', $closingKeys)) + ['N' => fieldLabel('N')], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)) ?>" data-draft-key="<?= h($draftKey) ?>" data-draft-version="<?= h($formVersion) ?>"<?= $draft ? ' data-draft="'.h(json_encode(['key' => $draft['key'], 'fields' => $draft['fields'], 'version' => $draft['version'], 'saved_at' => date('d/m/Y H:i', strtotime($draft['saved_at']))], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)).'"' : '' ?>>
         <input type="hidden" name="_token" value="<?= h($_SESSION['token']) ?>">
         <input type="hidden" name="version" value="<?= h($formVersion) ?>">
-        <?php if (! $record) { ?><input type="hidden" name="solicitud" value="<?= h($requestId) ?>"><?php } ?>
+        <?php if (! $record) { ?><input type="hidden" name="solicitud" value="<?= h($requestId) ?>"><?php } else { ?><input type="hidden" name="borrador" value="<?= h($formId) ?>"><?php } ?>
         <nav class="step-nav" aria-label="Pasos de la atención" hidden>
             <?php foreach (array_keys($groups) as $index => $title) { ?>
                 <button type="button" data-step-target="<?= $index ?>"><span class="step-number"><?= $index + 1 ?></span><span class="step-text"><strong><?= h($title) ?></strong><small class="step-state"></small></span></button>
@@ -620,7 +632,7 @@ if ($isAdmin) {
     <?php foreach ($history as $change) { ?>
         <details><summary><?= h($change['fecha']) ?> · <?= h($change['motivo']) ?></summary>
         <p><?= h($change['autor']) ?></p><ul>
-        <?php foreach (json_decode($change['detalle'], true, 512, JSON_THROW_ON_ERROR) as $field => $difference) { ?>
+        <?php foreach (RecordCipher::openChanges($change['detalle']) as $field => $difference) { ?>
             <li><?= h($field) ?> · <?php if (is_array($difference) && array_is_list($difference) && count($difference) === 2) {
                 [$old, $new] = $difference; ?>
                 <?= h($old === '' || $old === null ? '—' : (string) $old) ?> → <?= h($new === '' || $new === null ? '—' : (string) $new) ?>

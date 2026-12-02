@@ -6,13 +6,14 @@ use Illuminate\Support\Facades\Cache;
 function reverseAddress(PDO $db, float $lat, float $lon): string
 {
     $endpoint = getenv('APH_REVERSE_URL') ?: 'https://nominatim.openstreetmap.org/reverse';
-    if (! function_exists('curl_init')) {
+    if (! config('maps.reverse_geocoding') || ! function_exists('curl_init')) {
         return '';
     }
+    $precision = (int) config('maps.reverse_precision');
     $query = http_build_query([
         'format' => 'jsonv2',
-        'lat' => number_format($lat, 4, '.', ''),
-        'lon' => number_format($lon, 4, '.', ''),
+        'lat' => number_format($lat, $precision, '.', ''),
+        'lon' => number_format($lon, $precision, '.', ''),
         'zoom' => 17,
         'addressdetails' => 1,
         'accept-language' => 'es',

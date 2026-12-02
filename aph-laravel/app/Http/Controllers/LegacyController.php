@@ -8,6 +8,7 @@ use App\Support\LegacyTransport;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class LegacyController extends Controller
 {
@@ -15,6 +16,9 @@ class LegacyController extends Controller
 
     private const OUTPUTS = ['imprimir', 'exportar', 'geojson'];
 
+    /**
+     * Resuelve el ámbito provincial, prepara la navegación de regreso, ejecuta la vista heredada y la audita.
+     */
     public function __invoke(Request $request)
     {
         $user = $request->user();
@@ -29,40 +33,75 @@ class LegacyController extends Controller
             return redirect('/national?view=atenciones');
         }
         $provinces = json_decode(file_get_contents(base_path('legacy/provincias.json')), true);
-        $scope = $user->province;
-        $withoutProvince = $user->role === 'superadmin' && in_array($view, ['perfil', 'avatar'], true);
-        if ($user->role === 'superadmin') {
-            $scope = $request->isMethod('POST') ? $request->input('_province') : $request->session()->get('scope_province');
-            if ($request->isMethod('GET') && $request->query('id')) {
-                $table = $view === 'recursos' ? 'recursos' : 'atenciones';
-                $scope = DB::table($table)->where('id', (int) $request->query('id'))->value('provincia') ?? $scope;
-            }
-            $scope = is_string($scope) ? $scope : null;
-            $chosenProvince = $request->query('province');
-            if ($request->isMethod('GET') && in_array($view, ['nueva', 'exportar', 'geojson'], true) && is_string($chosenProvince) && isset($provinces[$chosenProvince])) {
-                $scope = $chosenProvince;
-            } elseif (in_array($view, ['exportar', 'geojson'], true)) {
-                return redirect('/national?view=atenciones')->with('notice', 'Filtra por una provincia antes de exportar.');
-            }
-            // El catálogo CIE-10 y la búsqueda de direcciones no contienen datos provinciales.
-            $withoutProvince = $withoutProvince || (in_array($view, ['cie', 'direccion'], true) && ! isset($provinces[$scope ?? '']));
-            if ($withoutProvince) {
-                $scope = 'nacional';
-            } elseif ($request->isMethod('GET') && in_array($view, ['nueva', 'recursos'], true) && (! isset($provinces[$scope ?? '']) || $request->boolean('select_province'))) {
-                return view('users.province', ['provinces' => $provinces, 'next' => $view]);
-            } elseif (! isset($provinces[$scope ?? ''])) {
-                return redirect('/national')->with('notice', 'Selecciona una provincia para gestionar registros.');
-            }
+        $scope = $user->role === 'superadmin' ? $this->superadminScope($request, $view, $provinces) : $user->province;
+        if ($scope instanceof SymfonyResponse) {
+            return $scope;
         }
-        abort_unless($withoutProvince || isset($provinces[$scope ?? '']), 403);
+        abort_unless(($user->role === 'superadmin' && $scope === 'nacional') || isset($provinces[$scope ?? '']), 403);
         $request->attributes->set('scope_province', $scope);
+        $this->setReturnContext($request, $scope, $provinces);
+        [$body, $transport] = $this->renderLegacy($request, $scope);
+        $this->audit($request, $view, $scope, $transport->status);
+
+        return response($body, $transport->status, $transport->headers);
+    }
+
+    /**
+     * El superadministrador trabaja sobre una provincia elegida; perfil, avatar, CIE-10 y direcciones son nacionales.
+     *
+     * @param  array<string, array<string, mixed>>  $provinces
+     */
+    private function superadminScope(Request $request, string $view, array $provinces): string|SymfonyResponse|null
+    {
+        $scope = $this->requestedScope($request, $view);
+        $chosenProvince = $request->query('province');
+        if ($request->isMethod('GET') && in_array($view, ['nueva', 'exportar', 'geojson'], true) && is_string($chosenProvince) && isset($provinces[$chosenProvince])) {
+            $scope = $chosenProvince;
+        } elseif (in_array($view, ['exportar', 'geojson'], true)) {
+            return redirect('/national?view=atenciones')->with('notice', 'Filtra por una provincia antes de exportar.');
+        }
+        // El catálogo CIE-10 y la búsqueda de direcciones no contienen datos provinciales.
+        if (in_array($view, ['perfil', 'avatar'], true) || (in_array($view, ['cie', 'direccion'], true) && ! isset($provinces[$scope ?? '']))) {
+            return 'nacional';
+        }
+        if ($request->isMethod('GET') && in_array($view, ['nueva', 'recursos'], true) && (! isset($provinces[$scope ?? '']) || $request->boolean('select_province'))) {
+            return response()->view('users.province', ['provinces' => $provinces, 'next' => $view]);
+        }
+        if (! isset($provinces[$scope ?? ''])) {
+            return redirect('/national')->with('notice', 'Selecciona una provincia para gestionar registros.');
+        }
+
+        return $scope;
+    }
+
+    /**
+     * Provincia de la ficha o recurso abierto; si no, la enviada en el formulario o la última elegida.
+     */
+    private function requestedScope(Request $request, string $view): ?string
+    {
+        $scope = $request->isMethod('POST') ? $request->input('_province') : $request->session()->get('scope_province');
+        if ($request->isMethod('GET') && $request->query('id')) {
+            $table = $view === 'recursos' ? 'recursos' : 'atenciones';
+            $scope = DB::table($table)->where('id', (int) $request->query('id'))->value('provincia') ?? $scope;
+        }
+
+        return is_string($scope) ? $scope : null;
+    }
+
+    /**
+     * Enlace «Volver» al listado con el mismo estado, página y provincia desde los que se abrió la ficha.
+     *
+     * @param  array<string, array<string, mixed>>  $provinces
+     */
+    private function setReturnContext(Request $request, ?string $scope, array $provinces): void
+    {
         $returnState = $request->query('return_estado', '');
         $returnState = in_array($returnState, ['Pendiente', 'Cerrada'], true) ? $returnState : '';
         $returnPage = filter_var($request->query('return_page', 1), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 1;
         $context = ['return_estado' => $returnState, 'return_page' => $returnPage];
-        $backQuery = ['vista' => 'atenciones', 'estado' => $returnState] + ($returnPage > 1 ? ['pagina' => $returnPage] : []);
         $backPath = '/';
-        if ($user->role === 'superadmin') {
+        $backQuery = ['vista' => 'atenciones', 'estado' => $returnState] + ($returnPage > 1 ? ['pagina' => $returnPage] : []);
+        if ($request->user()->role === 'superadmin') {
             $returnProvince = array_key_exists('return_province', $request->query()) ? $request->query('return_province') : $scope;
             $returnProvince = is_string($returnProvince) && isset($provinces[$returnProvince]) ? $returnProvince : '';
             $context += ['return_province' => $returnProvince];
@@ -71,7 +110,15 @@ class LegacyController extends Controller
         }
         $request->attributes->set('attention_back_url', $backPath.'?'.http_build_query($backQuery));
         $request->attributes->set('attention_return_context', http_build_query($context));
-        // No second PHP session or publicly reachable legacy entry point.
+    }
+
+    /**
+     * Ejecuta legacy/index.php dentro de la petición Laravel: sin segunda sesión PHP ni punto de entrada público.
+     *
+     * @return array{0: string, 1: LegacyTransport}
+     */
+    private function renderLegacy(Request $request, ?string $scope): array
+    {
         $transport = new LegacyTransport;
         app()->instance(LegacyTransport::class, $transport);
         require_once base_path('legacy/transport.php');
@@ -88,15 +135,14 @@ class LegacyController extends Controller
             throw $e;
         }
         $body = ob_get_clean();
-        $body = preg_replace('/(<form\b[^>]*\bmethod="post"[^>]*>)/i', '$1<input type="hidden" name="_province" value="'.htmlspecialchars($scope, ENT_QUOTES).'">', $body);
+        $body = preg_replace('/(<form\b[^>]*\bmethod="post"[^>]*>)/i', '$1<input type="hidden" name="_province" value="'.htmlspecialchars((string) $scope, ENT_QUOTES).'">', $body);
         if ($_SESSION['credencial'] !== $request->session()->get('credential')) {
             $request->session()->put('credential', $_SESSION['credencial']);
             DB::table('sessions')->where('user_id', Auth::id())->where('id', '!=', $request->session()->getId())->delete();
             Security::event('password_changed');
         }
-        $this->audit($request, $view, $scope, $transport->status);
 
-        return response($body, $transport->status, $transport->headers);
+        return [$body, $transport];
     }
 
     /**
@@ -107,6 +153,7 @@ class LegacyController extends Controller
         $id = filter_var($request->query('id'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) ?: 0;
         $isOutput = in_array($view, self::OUTPUTS, true);
         $target = match (true) {
+            $view === 'exportar' && $request->query('completo') === '1' => 'exportar-completo:'.$scope,
             in_array($view, ['exportar', 'geojson'], true) => $view.':'.$scope,
             $view === 'recursos' && $id > 0 => 'recurso:'.$id,
             $id > 0 => 'registro:'.$id,

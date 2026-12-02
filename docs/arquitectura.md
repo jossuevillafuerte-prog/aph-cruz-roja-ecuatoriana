@@ -38,12 +38,14 @@ Los modelos de dominio no están implementados con Eloquent. No existen capas Re
 | --- | --- |
 | app/Auth/ProvincialProvider.php | Lectura de accounts y validación de credenciales; devuelve GenericUser. |
 | app/Http/Controllers/AuthController.php | Login/logout, estado y renovación de sesión, revocación. |
-| app/Http/Controllers/UsersController.php | Alta, filtros, edición, suspensión y activación administrativa. |
+| app/Http/Controllers/UsersController.php | Alta, filtros y validación; delega la edición y la suspensión. |
+| app/Services/Accounts/ | `AccountGuard` (reglas de permiso: no desactivarse, no quitarse el rol, siempre un superadministrador con acceso), `AccountStateChange` (activar/desactivar), `AccountUpdate` (perfil, correo, rol, provincia e identidad provincial) y `SessionRevocation` (cierre de sesiones e invitaciones). |
 | app/Http/Controllers/NationalController.php | Listado nacional y selección de ámbito para operar. |
-| app/Http/Controllers/LegacyController.php | Aislamiento provincial, adaptación de formularios, auditoría de accesos. |
+| app/Http/Controllers/LegacyController.php | Aislamiento provincial (`superadminScope`, `requestedScope`), contexto de regreso, ejecución de la vista heredada (`renderLegacy`) y auditoría de accesos. |
 | app/Services/AccountInvitations.php | Ticket y código de activación, envío síncrono de correo. |
-| app/Security/ | Política de claves y eventos/revocación. |
-| legacy/modelo.php | Validación, transacción de ficha, control de versión y borrado lógico. |
+| app/Security/ | Política de claves, eventos/revocación y `RecordCipher` (cifrado de campos clínicos e historial). |
+| app/Services/AttentionDrafts.php | Borradores cifrados por cuenta y formulario; `aph:purge-drafts` elimina los vencidos. |
+| legacy/modelo.php | Validación (`validate()` coordina reglas pequeñas: formatos, listas, documento, diagnóstico), lectura y escritura cifradas (`decodeRecord`/`encodeRecord`), transacción de ficha, control de versión y borrado lógico. |
 | legacy/cuentas.php | Perfil e imagen, cambio de contraseña e identidad operativa. |
 | legacy/dashboard-vista.php | Selección autorizada de datos estadísticos para navegador. |
 | public/dashboard-mapas.js | Agregación, gráficos, mapas y filtros cruzados. |
@@ -51,7 +53,7 @@ Los modelos de dominio no están implementados con Eloquent. No existen capas Re
 | legacy/impresion-vista.php | Hoja HTML imprimible; PDF mediante navegador. |
 | database/migrations/ | Esquema y evolución de cuentas. |
 
-`legacy/dashboard-analitica.php` conserva una implementación anterior; la vista interactiva vigente usa dashboard-vista.php y dashboard-mapas.js. No confundir código conservado con gráficos activos.
+La vista interactiva del panel usa dashboard-vista.php y dashboard-mapas.js. La implementación anterior `legacy/dashboard-analitica.php`, que ningún archivo incluía, se retiró el 02/12/2026.
 
 ## Autenticación y autorización
 
@@ -136,4 +138,4 @@ PHP 8.4 en el piloto, Laravel 13.40 según lock, MySQL 8.4.13 local. Composer lo
 
 Decisiones: integración gradual para conservar estructura institucional; JSON para compatibilidad con Excel; hash de contraseña y sesión central; autorización provincial en servidor; eliminación lógica y concurrencia optimista; sin MFA por decisión del piloto. Compromisos: no esquema clínico normalizado, reglas de provincia parcialmente fuera de FK, servicios cartográficos externos, dependencia del verificador de contraseñas y deuda de componentes heredados.
 
-No hay Jobs, Events o Listeners propios ni tareas programadas de negocio. El correo se envía en la petición. Infraestructura de colas disponible no equivale a operación asíncrona activa. Véanse [rutas](rutas-y-permisos.md), [seguridad](seguridad.md), [esquema](base-de-datos/esquema.md) y [operaciones](operaciones.md).
+No hay Jobs, Events o Listeners propios. La única tarea programada es `aph:purge-drafts` (ver [instalación](instalacion-vps.md)). El correo se envía en la petición. Infraestructura de colas disponible no equivale a operación asíncrona activa. Véanse [rutas](rutas-y-permisos.md), [seguridad](seguridad.md), [esquema](base-de-datos/esquema.md) y [operaciones](operaciones.md).

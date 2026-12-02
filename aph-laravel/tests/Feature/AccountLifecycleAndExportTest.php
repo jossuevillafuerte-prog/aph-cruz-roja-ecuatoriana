@@ -187,7 +187,7 @@ class AccountLifecycleAndExportTest extends TestCase
         $insert('HOJA-ELIMINADA', ['eliminado' => date('c')]);
         $insert('HOJA-AJENA', ['provincia' => 'pichincha']);
         $this->activateTechnician();
-        $response = $this->get('/?vista=exportar')->assertOk()->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        $response = $this->get('/?vista=exportar&completo=1')->assertOk()->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         $path = tempnam(sys_get_temp_dir(), 'aph-test');
         file_put_contents($path, $response->getContent());
         $zip = new ZipArchive;

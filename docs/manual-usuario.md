@@ -31,7 +31,7 @@ La ficha tiene cuatro pasos. La barra superior permite ir a cualquiera sin perde
 6. **Traslado y cierre.** Marque la localidad de destino en el mapa e ingrese el médico de recepción, kilometrajes de salida y llegada (la distancia es llegada menos salida; no confundir con la distancia del mapa), combustibles y observaciones. El responsable se registra automáticamente desde la cuenta.
 7. Use Guardar pendiente (atajo Ctrl+S, o Cmd+S en Mac) para dejar la ficha Pendiente, o Cerrar atención cuando la barra indique «Lista para cerrar». Si algún dato tiene error, el formulario abre ese paso. Corregir un campo inválido no sustituye la revisión clínica/operativa del registro.
 
-Mientras escribe, el sistema guarda un borrador a los pocos segundos y lo indica bajo el formulario. Si cierra la pestaña o se corta la conexión, al volver a la misma ficha verá «Restaurar borrador» o «Descartar borrador»; el borrador nunca se aplica solo. Es personal, se borra al guardar la ficha y caduca a los 7 días. No reemplaza guardar: un borrador no es una atención registrada.
+Mientras escribe, el sistema guarda un borrador a los pocos segundos y lo indica bajo el formulario. Si cierra la pestaña o se corta la conexión, al volver a la misma ficha verá «Restaurar borrador» o «Descartar borrador»; el borrador nunca se aplica solo. Es personal y propio de cada pestaña: dos fichas nuevas abiertas a la vez guardan borradores separados. Al abrir una ficha nueva se ofrece el borrador más reciente; si lo restaura, esa pestaña continúa ese borrador. Se borra al guardar la ficha y caduca a los 7 días. No reemplaza guardar: un borrador no es una atención registrada.
 
 La fecha es obligatoria al guardar como pendiente. Al cerrar se requieren todos los datos de Evento y despacho y de Paciente, el diagnóstico descrito, la localidad de destino y el médico de recepción, además del número de documento salvo «No identificado» o «Rehusa identificarse». Al corregir una ficha ya cerrada se mantiene la regla anterior: fecha, código APH, cantón y responsable. La cédula requiere diez dígitos; esto verifica formato, no identidad ni dígito verificador.
 
@@ -60,7 +60,9 @@ Los gráficos muestran fichas registradas y no eliminadas, incluidas pendientes.
 
 ## Exportar
 
-Desde Atenciones puede descargar cerradas a Excel y ubicaciones GeoJSON. El superadministrador filtra primero por provincia. Estas salidas excluyen pendientes y eliminadas. El dashboard incluye pendientes: por eso sus totales pueden diferir de la exportación. Guarde archivos solo en ubicaciones institucionales autorizadas; un archivo descargado ya no está protegido por la sesión del sistema.
+Desde Atenciones puede descargar cerradas a Excel y ubicaciones GeoJSON. El superadministrador filtra primero por provincia. Estas salidas excluyen pendientes, eliminadas y fichas de demostración.
+
+El Excel normal deja vacías las columnas que identifican a la persona o narran su caso: nombre, número de documento, dirección del evento, diagnóstico descrito, observaciones y médico de recepción. Si su tarea exige esos datos, abra «Exportar con datos identificativos» y use «Descargar Excel completo». Esa descarga queda registrada con su usuario. El dashboard incluye pendientes: por eso sus totales pueden diferir de la exportación. Guarde archivos solo en ubicaciones institucionales autorizadas; un archivo descargado ya no está protegido por la sesión del sistema.
 
 ## Usuarios Nacionales: solo superadministrador
 

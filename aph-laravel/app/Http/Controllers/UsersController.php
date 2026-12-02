@@ -6,6 +6,9 @@ use App\Rules\InstitutionalEmail;
 use App\Security\PasswordPolicy;
 use App\Security\Security;
 use App\Services\AccountInvitations;
+use App\Services\Accounts\AccountGuard;
+use App\Services\Accounts\AccountStateChange;
+use App\Services\Accounts\AccountUpdate;
 use App\Services\PendingAccounts;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -66,116 +69,25 @@ class UsersController extends Controller
         }
     }
 
+    /**
+     * Valida y delega: permisos en AccountGuard, cambios en AccountStateChange / AccountUpdate y cierre de sesiones
+     * en SessionRevocation. Aquí solo queda refrescar la sesión propia si la cuenta editada es la actual.
+     */
     private function applyUpdate(Request $r, int $id)
     {
         $account = DB::table('accounts')->find($id);
         abort_unless($account, 404);
         $action = $r->input('action');
         if ($action === 'state') {
-            $v = $r->validate(['active' => 'required|boolean']);
-            abort_if((string) $id === (string) $r->user()->id, 422, 'No puedes desactivar tu propia cuenta.');
-            if ($v['active'] && ! $account->legacy_access && ! $account->email_verified_at) {
-                if ($account->disabled_at) {
-                    // Sin suspensión vuelve a estar pendiente; el acceso sigue exigiendo verificar el correo.
-                    DB::table('accounts')->where('id', $id)->update(['disabled_at' => null, 'updated_at' => now()]);
-                    Security::event('account_suspension_lifted', null, 'account:'.$id);
-
-                    return redirect()->route('users.index')->with('notice', 'Se retiró la suspensión. La cuenta sigue inactiva hasta completar su activación por correo.');
-                }
-
-                return redirect()->route('users.index')->withErrors(['active' => 'La cuenta debe completar su activación por correo.']);
+            $result = app(AccountStateChange::class)->apply($account, (bool) $r->validate(['active' => 'required|boolean'])['active'], $r->user()->id);
+            if (isset($result['error'])) {
+                return redirect()->route('users.index')->withErrors(['active' => $result['error']]);
             }
-            DB::transaction(function () use ($id, $v, $account) {
-                if (! $v['active']) {
-                    $this->ensureAnotherSuperadmin($id, 'active');
-                }
-                DB::table('accounts')->where('id', $id)->update(['active' => $v['active'], 'disabled_at' => $v['active'] ? null : now(), 'revision' => DB::raw('revision+1'), 'updated_at' => now()]);
-                DB::table('sessions')->where('user_id', (string) $id)->delete();
-                DB::table('account_invitations')->where('account_id', $id)->delete();
-                if ($account->operator_id) {
-                    DB::table('operadores')->where('id', $account->operator_id)->update(['activo' => $v['active']]);
-                }
-            });
-            Security::event('account_state_changed', null, 'account:'.$id);
+            if (isset($result['notice'])) {
+                return redirect()->route('users.index')->with('notice', $result['notice']);
+            }
         } elseif ($action === 'edit') {
-            $email = strtolower(trim((string) $r->input('email')));
-            $r->merge(['email' => $email ?: null]);
-            $v = $r->validate([
-                'first_name' => 'required|string|max:100',
-                'last_name' => 'nullable|string|max:100',
-                'email' => [$account->legacy_access ? 'nullable' : 'required', 'max:254', new InstitutionalEmail, Rule::unique('accounts', 'email')->ignore($id)],
-                'password' => ['nullable', 'string', function ($attribute, $value, $fail) {
-                    if ($error = PasswordPolicy::error($value)) {
-                        $fail($error);
-                    }
-                }],
-                'role' => ['required', Rule::in(['technician', 'superadmin'])],
-                'province' => ['required_if:role,technician', 'nullable', Rule::in(array_keys($this->provinces()))],
-            ]);
-            if ((string) $id === (string) $r->user()->id && $v['role'] !== 'superadmin') {
-                throw ValidationException::withMessages(['role' => 'No puedes quitarte el acceso de superadministrador.']);
-            }
-            $v['name'] = trim($v['first_name'].' '.($v['last_name'] ?? ''));
-            if (mb_strlen($v['name']) > 200) {
-                throw ValidationException::withMessages(['first_name' => 'El nombre completo admite hasta 200 caracteres.']);
-            }
-            $v['province'] = $v['role'] === 'superadmin' ? null : $v['province'];
-            if (! empty($v['password'])) {
-                $v['password'] = Hash::make($v['password']);
-            } else {
-                unset($v['password']);
-            }
-            $awaitingVerification = DB::transaction(function () use ($id, $v) {
-                if ($v['role'] !== 'superadmin') {
-                    $this->ensureAnotherSuperadmin($id, 'role');
-                }
-                $current = DB::table('accounts')->where('id', $id)->lockForUpdate()->first();
-                $emailChanged = ($v['email'] ?? null) !== $current->email;
-                $identityChanged = $v['province'] !== $current->province || $v['role'] !== $current->role;
-                if ($emailChanged) {
-                    $v['email_verified_at'] = null;
-                    if (! $current->legacy_access) {
-                        if ($current->email_verified_at && ! config('institution.invitations_enabled')) {
-                            throw ValidationException::withMessages(['email' => 'No se puede cambiar el correo mientras el envío de invitaciones esté deshabilitado: la cuenta quedaría sin acceso.']);
-                        }
-                        $this->ensureAnotherSuperadmin($id, 'email');
-                        $v['active'] = false;
-                    }
-                }
-                $active = $v['active'] ?? $current->active;
-                if ($current->operator_id && $identityChanged) {
-                    DB::table('operadores')->where('id', $current->operator_id)->update(['activo' => false]);
-                }
-                if ($v['role'] === 'technician') {
-                    // Create/reuse a provincial identity without moving historical fichas.
-                    $operator = DB::table('operadores')->where('provincia', $v['province'])->where('usuario', $current->username)->first();
-                    $operatorValues = ['nombre' => $v['name'], 'clave' => $v['password'] ?? $current->password, 'activo' => $active, 'perfil' => 'Técnico provincial APH'];
-                    if ($operator) {
-                        DB::table('operadores')->where('id', $operator->id)->update($operatorValues);
-                        $v['operator_id'] = $operator->id;
-                    } else {
-                        $v['operator_id'] = DB::table('operadores')->insertGetId($operatorValues + ['provincia' => $v['province'], 'usuario' => $current->username, 'revision' => 0]);
-                    }
-                } else {
-                    $v['operator_id'] = null;
-                }
-                $oldProfile = DB::table('perfiles')->where('provincia', $current->province ?? 'nacional')->where('usuario', $current->username)->first();
-                if ($oldProfile) {
-                    DB::table('perfiles')->updateOrInsert(['provincia' => $v['province'] ?? 'nacional', 'usuario' => $current->username], ['nombre' => $v['name'], 'imagen' => $oldProfile->imagen, 'imagen_tipo' => $oldProfile->imagen_tipo]);
-                }
-                DB::table('accounts')->where('id', $id)->update($v + ['updated_at' => now(), 'revision' => DB::raw('revision+1')]);
-                DB::table('sessions')->where('user_id', (string) $id)->delete();
-                DB::table('account_invitations')->where('account_id', $id)->delete();
-                if ($identityChanged) {
-                    Security::event('account_permissions_changed', null, 'account:'.$id);
-                }
-                if (isset($v['password'])) {
-                    Security::event('account_password_reset', null, 'account:'.$id);
-                }
-
-                return $current->active && ! $active;
-            });
-            Security::event('account_updated', null, 'account:'.$id);
+            $awaitingVerification = app(AccountUpdate::class)->apply($id, $this->validatedEdit($r, $account));
         } else {
             abort(422);
         }
@@ -196,16 +108,38 @@ class UsersController extends Controller
     }
 
     /**
-     * Impide dejar el sistema sin un superadministrador que pueda ingresar.
+     * @return array{name: string, first_name: string, last_name: ?string, email: ?string, role: string, province: ?string, password?: string}
      */
-    private function ensureAnotherSuperadmin(int $id, string $field): void
+    private function validatedEdit(Request $r, object $account): array
     {
-        $superadmins = DB::table('accounts')->where('role', 'superadmin')->where('active', true)
-            ->where(fn ($query) => $query->where('legacy_access', true)->orWhereNotNull('email_verified_at'))
-            ->orderBy('id')->lockForUpdate()->pluck('id')->all();
-        if (in_array($id, $superadmins, true) && count($superadmins) === 1) {
-            throw ValidationException::withMessages([$field => 'Esta es la única cuenta de superadministrador con acceso. Activa otra antes de hacer este cambio.']);
+        $email = strtolower(trim((string) $r->input('email')));
+        $r->merge(['email' => $email ?: null]);
+        $v = $r->validate([
+            'first_name' => 'required|string|max:100',
+            'last_name' => 'nullable|string|max:100',
+            'email' => [$account->legacy_access ? 'nullable' : 'required', 'max:254', new InstitutionalEmail, Rule::unique('accounts', 'email')->ignore($account->id)],
+            'password' => ['nullable', 'string', function ($attribute, $value, $fail) {
+                if ($error = PasswordPolicy::error($value)) {
+                    $fail($error);
+                }
+            }],
+            'role' => ['required', Rule::in(['technician', 'superadmin'])],
+            'province' => ['required_if:role,technician', 'nullable', Rule::in(array_keys($this->provinces()))],
+        ]);
+        app(AccountGuard::class)->ensureNotSelfDemotion((int) $account->id, $r->user()->id, $v['role']);
+        $v['name'] = trim($v['first_name'].' '.($v['last_name'] ?? ''));
+        if (mb_strlen($v['name']) > 200) {
+            throw ValidationException::withMessages(['first_name' => 'El nombre completo admite hasta 200 caracteres.']);
         }
+        $v['province'] = $v['role'] === 'superadmin' ? null : $v['province'];
+        if (! empty($v['password'])) {
+            $v['password'] = Hash::make($v['password']);
+        } else {
+            unset($v['password']);
+        }
+        $v['email'] ??= null;
+
+        return $v;
     }
 
     public function invite(Request $r, int $id)

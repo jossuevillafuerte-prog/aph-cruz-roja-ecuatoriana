@@ -43,9 +43,10 @@
 | evento_lat / destino_lat | número o null | Latitud de referencia, −90 a 90; redondeada a seis decimales. |
 | evento_lon / destino_lon | número o null | Longitud de referencia, −180 a 180; redondeada a seis decimales. |
 | recurso_tipo | cadena | Copia del tipo de recurso para conservar contexto histórico. |
-| demo_lote | cadena | Opcional. Marca una ficha ficticia; la impresión muestra el aviso. |
+| demo_lote | cadena | Opcional. Marca una ficha ficticia; la impresión muestra el aviso. Desde el 02/12/2026 no entra en el panel, el Excel ni el GeoJSON. |
+| _cifrado | cadena | Desde el 02/12/2026. Contiene, cifrados con APP_KEY (`App\Security\RecordCipher`), los campos `L`, `N`, `T`, `U`, `V`, `AD`, `H`, `AE` y `X`, que ya no aparecen en claro en el JSON. Leer siempre la ficha con `decodeRecord()`. |
 
-Las claves no listadas se conservan al guardar y sus cambios quedan en el historial.
+Las claves no listadas se conservan al guardar y sus cambios quedan en el historial. `cambios.detalle` se guarda como `{"_cifrado": "…"}`: el detalle completo (valores anteriores y nuevos) va cifrado. Las consultas SQL con `JSON_EXTRACT` solo pueden usar los campos que quedan en claro (los de `DASHBOARD_FIELDS`, coordenadas y `demo_lote`).
 
 Los pares de coordenadas se validan juntos. Si no llegan al actualizar, se conservan los anteriores; ambos campos vacíos los limpian. GeoJSON exporta `[longitud, latitud]`; Leaflet usa `[latitud, longitud]`. No intercambiar el orden.
 

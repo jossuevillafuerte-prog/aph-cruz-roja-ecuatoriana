@@ -16,6 +16,9 @@ use Illuminate\Validation\Rule;
  */
 class RegistrationController extends Controller
 {
+    /** Longitud de `accounts.name`, donde se guardan nombres y apellidos juntos. */
+    public const FULL_NAME_MAX = 200;
+
     public const SENT_NOTICE = 'Solicitud enviada. El superadministrador la revisará; si la aprueba, recibirás en tu correo institucional el enlace para activar la cuenta.';
 
     public function form()
@@ -29,7 +32,11 @@ class RegistrationController extends Controller
         $provinces = $this->provinces();
         $v = $this->validateOrRedirect($r, '/register', [
             'first_name' => 'required|string|max:100',
-            'last_name' => 'required|string|max:100',
+            'last_name' => ['required', 'string', 'max:100', function ($attribute, $value, $fail) use ($r) {
+                if (is_string($value) && mb_strlen($this->fullName((string) $r->input('first_name'), $value)) > self::FULL_NAME_MAX) {
+                    $fail('El nombre completo admite hasta '.self::FULL_NAME_MAX.' caracteres.');
+                }
+            }],
             'username' => ['required', 'regex:/\A[a-z0-9][a-z0-9._-]{2,39}\z/'],
             'email' => ['required', 'max:254', new InstitutionalEmail, function ($attribute, $value, $fail) use ($r) {
                 $domain = substr(strrchr((string) $value, '@'), 1);
@@ -66,9 +73,16 @@ class RegistrationController extends Controller
 
                 return 'Ya existe una cuenta con ese usuario o correo. La solicitud se marcó como rechazada.';
             }
+            // Solicitudes anteriores a la validación conjunta: se rechazan con aviso en lugar de fallar al crear la cuenta.
+            $name = $this->fullName($request->first_name, $request->last_name);
+            if (mb_strlen($name) > self::FULL_NAME_MAX) {
+                $this->review($id, 'rejected', $r);
+
+                return 'El nombre completo supera '.self::FULL_NAME_MAX.' caracteres. La solicitud se marcó como rechazada; pide a la persona que la envíe de nuevo.';
+            }
             $this->review($id, 'approved', $r);
 
-            return PendingAccounts::create(['username' => $request->username, 'name' => $request->first_name.' '.$request->last_name, 'first_name' => $request->first_name, 'last_name' => $request->last_name, 'email' => $request->email, 'province' => $request->province]);
+            return PendingAccounts::create(['username' => $request->username, 'name' => $name, 'first_name' => $request->first_name, 'last_name' => $request->last_name, 'email' => $request->email, 'province' => $request->province]);
         });
         if (is_string($result)) {
             return redirect()->route('users.index')->withErrors(['registration' => $result]);
@@ -93,6 +107,11 @@ class RegistrationController extends Controller
     private function review(int $id, string $status, Request $r): void
     {
         DB::table('registration_requests')->where('id', $id)->update(['status' => $status, 'reviewed_by' => $r->user()->id, 'reviewed_at' => now(), 'updated_at' => now()]);
+    }
+
+    private function fullName(string $firstName, string $lastName): string
+    {
+        return trim($firstName).' '.trim($lastName);
     }
 
     private function isTaken(string $username, string $email): bool

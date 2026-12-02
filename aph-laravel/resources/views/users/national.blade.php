@@ -18,6 +18,9 @@ ob_start();require base_path('legacy/dashboard-vista.php');$dashboard=ob_get_cle
 @if($province)<a class="button" href="/?vista=exportar{{ $provinceQuery }}">{!! icon('download') !!} Exportar cerradas de {{ $provinces[$province]['nombre'] }} a Excel</a>
 <a class="button" href="/?vista=geojson{{ $provinceQuery }}">{!! icon('pin') !!} Exportar ubicaciones de {{ $provinces[$province]['nombre'] }} (GeoJSON)</a>
 @else<small>Filtra por una provincia para exportar a Excel o GeoJSON.</small>@endif</div>
+@if($province)<details class="export-complete"><summary>Exportar con datos identificativos</summary>
+<p>El Excel normal no incluye nombre, documento, dirección, diagnóstico descrito, observaciones ni médico de recepción. Descarga la versión completa solo si tu tarea la exige: queda registrada y, fuera del sistema, eres responsable de custodiar el archivo.</p>
+<a class="button" href="/?vista=exportar&amp;completo=1{{ $provinceQuery }}">{!! icon('download') !!} Descargar Excel completo de {{ $provinces[$province]['nombre'] }}</a></details>@endif
 <nav class="filter-bar attention-kpis" aria-label="Filtrar atenciones por estado">
 @foreach([['','all','list','Todas',$total],['Cerrada','closed','check','Cerradas',$counts['Cerrada']??0],['Pendiente','pending','clock','Pendientes',$counts['Pendiente']??0]] as [$key,$style,$symbol,$label,$count])
 <a class="button status emphasis {{ $style }}" data-state="{{ $key }}" data-count="{{ $count }}" href="{{ '/national?'.http_build_query(['view'=>'atenciones','province'=>$province,'estado'=>$key]) }}" @if($state===$key) aria-current="page" @endif>{!! icon($symbol) !!}<span>{{ $label }}<strong>{{ $count }}</strong></span></a>

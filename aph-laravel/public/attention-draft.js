@@ -4,13 +4,13 @@
     const form = document.querySelector('form[data-draft-key]');
     if (!form) return;
 
-    const key = form.dataset.draftKey;
+    let key = form.dataset.draftKey;
     const version = form.dataset.draftVersion ?? '0';
     const status = document.createElement('p');
     status.className = 'draft-status';
     status.setAttribute('role', 'status');
     form.querySelector('.actions')?.before(status);
-    const skipped = new Set(['_token', '_province', 'version', 'solicitud']);
+    const skipped = new Set(['_token', '_province', 'version', 'solicitud', 'borrador']);
     let timer = null;
     let inFlight = false;
     let dirty = false;
@@ -87,6 +87,13 @@
     form.before(notice);
 
     restore.addEventListener('click', () => {
+        // Continuar el borrador recuperado con su propia clave; en una ficha nueva, también con su envío.
+        if (saved.key) {
+            key = saved.key;
+            const formId = saved.key.split(':')[2];
+            const hidden = form.elements.namedItem(form.elements.namedItem('solicitud') ? 'solicitud' : 'borrador');
+            if (formId && hidden) hidden.value = formId;
+        }
         for (const [name, value] of Object.entries(saved.fields)) {
             const element = form.elements.namedItem(name);
             if (!element) continue;
@@ -105,7 +112,7 @@
     });
     discard.addEventListener('click', async () => {
         try {
-            await request('DELETE', {key});
+            await request('DELETE', {key: saved.key ?? key});
             notice.remove();
             status.textContent = 'Borrador descartado.';
         } catch {

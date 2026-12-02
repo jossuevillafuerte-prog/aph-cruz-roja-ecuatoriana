@@ -13,7 +13,7 @@ Revisión técnica documental: 25 de noviembre de 2026. Sustituye las referencia
 | Intentos | Cinco fallos por usuario y 50 por IP en cinco minutos. El usuario debe coincidir exactamente, también en tildes. Mensaje de login genérico. |
 | Sesión | MySQL, payload cifrado, ID rotado al autenticar; credencial derivada de hash/revisión. |
 | Tiempo | Aviso a ocho minutos, expiración a diez de inactividad y ocho horas absolutas. Con cambios sin guardar, la pantalla se pausa y la ficha se recupera al reingresar con el mismo usuario; los datos quedan solo en la memoria de esa pestaña durante 30 minutos. |
-| Borradores | Tabla `drafts`, cifrados con APP_KEY, por cuenta y ficha dentro de su provincia. Máximo 64 KB, borrados al guardar la ficha y ocultos a los 7 días. Los vencidos solo se eliminan de la tabla cuando se guarda otro borrador; la purga programada está pendiente ([revisión T3](revision-tecnologia-2026-12.md)). Dos fichas nuevas abiertas a la vez comparten borrador (T4). El autoguardado no renueva la inactividad de la sesión. |
+| Borradores | Tabla `drafts`, cifrados con APP_KEY, por cuenta y ficha dentro de su provincia. Máximo 64 KB, borrados al guardar la ficha y ocultos a los 7 días. `aph:purge-drafts` los elimina cada día (requiere el cron de `schedule:run`). Cada formulario abierto tiene su propia clave, así dos pestañas no se sobrescriben. El autoguardado no renueva la inactividad de la sesión. |
 | Cookies | HttpOnly, SameSite Strict, Secure en producción, sin contraseña almacenada. HTTP local tiene excepción explícita. |
 | Logout | POST+CSRF, invalidación de sesión y renovación de token; comunicación entre pestañas. |
 | Autorización | Middleware nacional y consultas limitadas por provincia; edición/eliminación de cualquier ficha del ámbito, con auditoría. |
@@ -28,13 +28,13 @@ Email institucional valida pertenencia a una lista, no existencia del buzón ni 
 
 | Datos | Ubicación | Tratamiento requerido |
 | --- | --- | --- |
-| Identificación y salud | atenciones.datos, cambios.detalle, drafts.payload (cifrado) | Acceso por necesidad funcional, cifrado de almacenamiento/respaldos y retención aprobada. |
+| Identificación y salud | atenciones.datos (campos sensibles cifrados en `_cifrado`), cambios.detalle (cifrado), drafts.payload (cifrado) | Acceso por necesidad funcional, cifrado de almacenamiento/respaldos y retención aprobada. |
 | Coordenadas | JSON de ficha, geocodificación y salidas | Referencia aproximada; evitar difusión no autorizada. |
 | Identidades de personal | accounts, operadores, perfiles | Gestión de altas/bajas y exactitud de roles. |
 | Credenciales | Hashes de accounts/operadores/usuarios | No exportar ni exponer; APP_KEY fuera de repositorio. |
 | Sesiones y eventos | sessions, security_events, logs | Acceso de soporte restringido y retención definida. |
 
-El cifrado de sesiones no cifra las fichas MySQL. No existe cifrado de columna clínica implementado, salvo los borradores temporales de `drafts`. El volumen y las copias externas cifradas dependen de infraestructura pendiente. PDF/XLSX/GeoJSON dejan el control de acceso de la aplicación al descargarse: custodiar destino, impresión y compartición.
+Desde el 02/12/2026 la aplicación cifra con APP_KEY (AES-256-CBC con MAC, `App\Security\RecordCipher`) el nombre, documento, diagnóstico descrito, código y descripción CIE-10, observaciones, dirección del evento, zona afectada y médico de recepción de cada ficha, y el detalle completo de `cambios`. Quedan en claro, para el panel y los filtros SQL: fecha, hora, cantón, código APH, evento, sexo, edad, nacionalidad, condición, discapacidad, recurso, destino, kilometrajes, combustibles y coordenadas. Una ficha alterada en la base no se muestra (falla la verificación del MAC). Quien tenga la base **y** la APP_KEY puede leer todo: custodiarlas por separado. El volumen y las copias externas cifradas dependen de infraestructura pendiente. PDF/XLSX/GeoJSON dejan el control de acceso de la aplicación al descargarse: custodiar destino, impresión y compartición. El Excel normal omite nombre, documento, dirección, diagnóstico descrito, observaciones y médico de recepción; el completo exige una acción explícita y se audita como `exportar-completo:<provincia>`. La dirección automática envía al proveedor solo coordenadas redondeadas (3 decimales por defecto) y puede desactivarse con `APH_REVERSE_GEOCODING=false`.
 
 ## Límites y decisiones pendientes
 

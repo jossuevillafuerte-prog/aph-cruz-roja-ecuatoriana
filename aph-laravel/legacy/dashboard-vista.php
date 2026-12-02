@@ -3,7 +3,7 @@ $period = dashboardPeriod(request()->query());
 ['total' => $periodTotal, 'rows' => $dashboardRows] = dashboardRecords($db, $province, $period);
 $dashboardPath = auth()->user()->role === 'superadmin' ? '/national' : '/';
 $dashboardRecord = static function (array $row) use ($provinces): string {
-    $data = json_decode($row['datos'], true, 512, JSON_THROW_ON_ERROR);
+    $data = decodeRecord($row['datos']);
     $type = $data['recurso_tipo'] ?? $row['tipo'] ?? 'Sin tipo registrado';
     unset($data['recurso_tipo']);
 

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Security\RecordCipher;
 use App\Security\Security;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
@@ -47,7 +48,7 @@ class AttentionTraceabilityTest extends TestCase
      */
     private function data(int $id): array
     {
-        return json_decode(DB::table('atenciones')->where('id', $id)->value('datos'), true);
+        return RecordCipher::open(json_decode(DB::table('atenciones')->where('id', $id)->value('datos'), true));
     }
 
     private function reasons(int $id): array
@@ -103,7 +104,7 @@ class AttentionTraceabilityTest extends TestCase
 
         $this->submit('/?id='.$id, ['version' => '2', 'K' => 'DEMO-2'])->assertStatus(303);
         $this->assertArrayNotHasKey('recurso_tipo', $this->data($id));
-        $changes = json_decode(DB::table('cambios')->where('atencion', $id)->orderByDesc('id')->value('detalle'), true);
+        $changes = RecordCipher::openChanges(DB::table('cambios')->where('atencion', $id)->orderByDesc('id')->value('detalle'));
         $this->assertSame(['Ambulancia', ''], $changes['recurso_tipo']);
         $this->get('/?id='.$id)->assertOk()->assertSee('recurso_tipo');
     }

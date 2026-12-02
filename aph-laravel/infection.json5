@@ -1,0 +1,17 @@
+{
+    "$schema": "vendor/infection/infection/resources/schema.json",
+    // Pruebas de mutación: cambia el código y comprueba que alguna prueba falle.
+    // Un solo hilo: las pruebas comparten la base MySQL aph_test.
+    "source": {
+        "directories": ["app", "legacy"]
+    },
+    "threads": 1,
+    "timeout": 120,
+    "logs": {
+        "text": "storage/logs/infection.log",
+        "summary": "storage/logs/infection-summary.log"
+    },
+    "mutators": {
+        "@default": true
+    }
+}

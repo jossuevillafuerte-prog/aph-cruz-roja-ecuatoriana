@@ -6,8 +6,9 @@ Versiones del lock revisado el 17 de noviembre de 2026. No todas las herramienta
 | --- | --- | --- |
 | laravel/framework | v13.40.0 | Producción |
 | laravel/tinker | v3.0.2 | Producción |
-| pragmarx/google2fa | v9.1.0 | Producción |
 | fakerphp/faker | v1.24.1 | Desarrollo |
+| infection/infection | 0.35.15 | Desarrollo (pruebas de mutación; requiere PCOV) |
+| phpmd/phpmd | 3.0.0 | Desarrollo (complejidad) |
 | laravel/boost | v2.10.4 | Desarrollo |
 | laravel/pail | v1.2.7 | Desarrollo |
 | laravel/pao | v1.1.5 | Desarrollo |

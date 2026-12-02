@@ -3,7 +3,7 @@
 **Fecha:** 2 de diciembre de 2026. **Código revisado:** commit `c20420a` (rama `main`).
 **Origen:** observaciones del área de Tecnología sobre la instalación en servidores institucionales y el uso de datos reales de pacientes.
 
-Este documento contrasta cada observación con el código, separa lo que **es hoy** de lo que **se va a corregir**, y fija las condiciones para repetir la evaluación. Usa las convenciones de [docs/README.md](README.md): *verificado* significa que se comprobó con una prueba o una ejecución, e *implementado* que se constató en el código.
+Este documento contrasta cada observación con el código, separa lo que **era** en `c20420a` de lo que **se corrigió**, y fija las condiciones para repetir la evaluación. El [estado de las correcciones](#estado-de-las-correcciones) está al final. Las correcciones siguen las reglas de [desarrollo seguro asistido por IA](desarrollo-seguro-con-ia.md). Usa las convenciones de [docs/README.md](README.md): *verificado* significa que se comprobó con una prueba o una ejecución, e *implementado* que se constató en el código.
 
 ## Conclusión
 
@@ -40,6 +40,7 @@ Todas las observaciones técnicas de Tecnología se confirmaron en el código. N
 | D2 | Cinco avisos de seguridad en dependencias de Symfony | `composer audit`: `symfony/http-kernel`, `symfony/routing` y `symfony/mailer` (corregidos en 7.4.24 / 8.1.12) | `composer update` de esos paquetes y nueva ejecución de las pruebas. | Alta |
 | D3 | Dependencia sin uso: `pragmarx/google2fa` | El segundo factor se retiró; no hay código que use la librería. | Retirarla de `composer.json`. | Baja |
 | D4 | La prueba de mutación no pudo concluir sobre parte del código | Infection sobre `app/Rules`, `app/Services`, `app/Support` y `app/Security`: 241 mutantes, 128 detectados, 0 sin detectar y 113 que superaron el tiempo límite (sobre todo en `AccountInvitations` y `AttentionDrafts`). | Pruebas unitarias más rápidas para esos dos servicios y nueva ejecución. | Media |
+| D6 | Código muerto con consultas a fichas | `legacy/dashboard-analitica.php` no lo incluía ningún archivo. Se detectó al modificarlo: un error de sintaxis pasó las pruebas porque nada lo ejecutaba. | Retirado. | Hecho |
 | D5 | Las fichas de demostración entran en el panel y en el Excel | `demo_lote` se conserva, pero el panel y la exportación no lo filtran ([calidad-y-trazabilidad.md](calidad-y-trazabilidad.md)) | Excluir `demo_lote` de panel y exportación, o vaciar la base antes de pasar a datos reales. | Media |
 
 ## Protección de datos: qué cubre la aplicación y qué decide la institución
@@ -62,8 +63,10 @@ Se comprobó lo siguiente:
 
 - **Repositorio Git (historial completo):** no contiene fichas, hojas de cálculo, volcados SQL ni documentos de pacientes. Los únicos números con forma de cédula son marcadores sintéticos de las pruebas (`0102030405`, `9999999999`) y cifras dentro de librerías y diagramas.
 - **Pruebas automáticas:** cada prueba crea sus propios datos ficticios («Paciente Prueba», «PACIENTE-SECRETO») y la base `aph_test` se vacía en cada ejecución. A la fecha de la revisión contiene solo una cuenta técnica local y ninguna ficha.
-- **Demostraciones locales:** fichas creadas a mano con datos inventados para revisar el formulario y el PDF. No se importó ninguna matriz provincial: la aplicación no tiene función de importación.
-- **Sitio de pruebas (`aph-pruebas`):** alojamiento de pruebas sin correo configurado. El responsable del proyecto confirma que solo contiene datos ficticios (pendiente de su confirmación expresa en la respuesta a Tecnología).
+- **Importador del piloto:** la aplicación sí tiene un importador, `php artisan aph:import`, que copia a MySQL la base SQLite del piloto anterior (PHP sin Laravel). Una versión anterior de este documento decía que no había importación; era un error.
+- **Bases del piloto anterior** (fuera del repositorio, en el equipo del responsable): la base principal tiene 101 fichas, 100 de ellas marcadas como lote de demostración `DEMO-AZUAY-20261109`. La ficha restante (número 1, del 05/11/2026) no tiene marca de demostración; su número de hoja es «s» y su número de documento no cumple el dígito verificador de una cédula ecuatoriana. Ninguno de los 70 números de documento de esas bases es una cédula válida. Una copia previa («antes-demo») contiene solo esa misma ficha, y la base SQLite de la primera versión Laravel no tiene fichas. Queda pendiente que el responsable confirme que la ficha 1 fue una prueba.
+- **Demostraciones locales:** fichas creadas a mano con datos inventados para revisar el formulario y el PDF.
+- **Sitio de pruebas (`aph-pruebas`):** alojamiento de pruebas sin correo configurado. Su contenido requiere iniciar sesión y no se revisó en esta auditoría: el responsable del proyecto debe confirmarlo, junto con quién tuvo acceso y qué copias guarda el proveedor.
 
 ## Plan de corrección
 
@@ -84,3 +87,27 @@ Se comprobó lo siguiente:
 - [ ] Decisión sobre el geocodificador y las teselas (T8).
 - [ ] Plazo de conservación aprobado y procedimiento de supresión.
 - [ ] Responsable de infraestructura nombrado en [operaciones.md](operaciones.md).
+
+## Estado de las correcciones
+
+Actualizado el 2 de diciembre de 2026, sin publicar todavía. 101 pruebas automáticas en verde (antes 92), `composer audit` sin avisos y jscpd sin código duplicado. Revisión de seguridad del diff por un revisor distinto del agente que escribió el código: sin vulnerabilidades explotables; se aplicaron sus dos refuerzos (solo el superadministrador opera en ámbito nacional y el médico de recepción también se cifra).
+
+| ID | Estado | Qué se hizo | Prueba |
+| --- | --- | --- | --- |
+| T1 | **Parcial** | `validate()` pasó de complejidad 58 a un coordinador de reglas pequeñas (máximo 14). `LegacyController::__invoke()` pasó de 37 a tres métodos (máximo 15). Pendiente: sacar el HTML de `legacy/index.php` a vistas Blade y las consultas a un repositorio. | Suite completa sin cambios de comportamiento |
+| T2 | **Corregido** | `UsersController::applyUpdate()` (complejidad 35, 128 líneas) se dividió en `AccountGuard`, `AccountStateChange`, `AccountUpdate` y `SessionRevocation` (`app/Services/Accounts`). El controlador solo valida y delega. | 56 pruebas de cuentas y acceso |
+| T3 | **Corregido** | Comando `aph:purge-drafts`, programado a diario a las 03:15. Requiere el cron de `schedule:run` en el servidor. | `AttentionDraftTest::test_old_drafts_expire_and_are_purged_by_the_daily_command` |
+| T4 | **Corregido** | Clave de borrador por formulario. Guardar una ficha nueva borra solo su borrador; guardar una ficha existente borra los borradores de esa ficha, que ya quedaron obsoletos. | `test_two_open_forms_keep_separate_drafts`, `test_saving_a_record_clears_its_drafts_from_every_form` |
+| T5 | **Corregido** | El registro valida nombres y apellidos juntos (máximo 200). Una solicitud antigua demasiado larga se rechaza con aviso al aprobarla, sin error del servidor. | `test_full_name_longer_than_the_account_column_is_rejected_before_approval` |
+| T6 | **Corregido (aplicación)** | `RecordCipher` cifra con APP_KEY los campos identificativos y clínicos y todo el historial. La migración cifra lo existente y el importador del piloto cifra lo que importa. | `RecordEncryptionTest` (incluye ficha manipulada) |
+| T7 | **Institucional** | Sin cambios de código. Instrucciones de APP_KEY y respaldo previo a la migración en [instalación](instalacion-vps.md). | — |
+| T8 | **Corregido (aplicación)** | Coordenadas enviadas al proveedor con 3 decimales por defecto (`APH_REVERSE_PRECISION`) y opción de desactivarlo (`APH_REVERSE_GEOCODING=false`). La elección del proveedor sigue siendo institucional. | `ExportPrivacyTest::test_reverse_geocoding_can_be_turned_off_and_sends_rounded_coordinates` |
+| T9 | **Corregido** | El Excel normal omite nombre, documento, dirección, diagnóstico descrito, observaciones y médico. Conserva el código CIE-10, su descripción y la zona afectada, necesarios para la estadística: siguen siendo datos de salud y el archivo debe custodiarse. El completo es una acción explícita, con aviso, y se audita aparte. | `test_excel_omits_identifying_data_unless_the_complete_export_is_chosen_and_audited` |
+| D1 | **Corregido** | Documentación de borradores. | — |
+| D2 | **Corregido** | Symfony actualizado; `composer audit` sin avisos. | Suite completa |
+| D3 | **Corregido** | `pragmarx/google2fa` retirada. | Suite completa |
+| D4 | **Pendiente** | Infection no se volvió a ejecutar tras los cambios (tarda más de 3 horas en un solo hilo). | — |
+| D5 | **Corregido** | Las fichas con `demo_lote` no entran en el panel, el Excel ni el GeoJSON; siguen visibles en el listado con su aviso. | `test_demo_records_stay_out_of_the_panel_and_the_map_export` |
+| D6 | **Corregido** | Archivo muerto retirado. | — |
+
+Complejidad restante por encima de 10 (PHPMD): `saveProfile()` en `legacy/cuentas.php` (36), `audit()` y `superadminScope()` en `LegacyController` (15 y 14), `reverseAddress()` (15), `validateFormats()` (14), `validateLocations()` y `ActivationController::activate()` (13).

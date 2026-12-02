@@ -19,7 +19,8 @@ Actualizado: 2 de diciembre de 2026, tras la revisión técnica para despliegue 
 | Calidad, pruebas y normas | calidad-y-trazabilidad.md, evidencia y plan de aceptación |
 | GitHub/README/.gitignore/.env.example/CHANGELOG | Archivos existentes y repositorio-y-mantenimiento.md |
 | Índice y control de documentación | docs/README.md y esta matriz |
-| Revisión para servidor institucional | revision-tecnologia-2026-12.md: observaciones de Tecnología verificadas, estado actual frente a corrección y plan por fases |
+| Revisión para servidor institucional | revision-tecnologia-2026-12.md: observaciones de Tecnología verificadas, estado de cada corrección y plan por fases |
+| Método de desarrollo con IA | desarrollo-seguro-con-ia.md: reglas, herramientas de verificación y límites |
 
 ## Condiciones aún abiertas
 

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Security\RecordCipher;
 use App\Security\Security;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
@@ -52,7 +53,7 @@ class BodyMapTest extends TestCase
         $this->assertStringContainsString('<label for="f-AD">Observaciones</label>', $html);
 
         $this->post('/?vista=nueva', ['_token' => csrf_token(), 'version' => '0', 'accion' => 'guardar', 'B' => '2026-11-26', 'O' => 'Mujer', 'AB' => 'Medio'])->assertStatus(303);
-        $saved = json_decode(DB::table('atenciones')->value('datos'), true);
+        $saved = RecordCipher::open(json_decode(DB::table('atenciones')->value('datos'), true));
         $this->assertSame(['Mujer', 'Medio'], [$saved['O'], $saved['AB']]);
         $this->assertMatchesRegularExpression('/name="O" value="Mujer" checked/', $this->get('/?id='.DB::table('atenciones')->value('id'))->getContent());
     }
@@ -65,7 +66,8 @@ class BodyMapTest extends TestCase
 
         $this->post('/?vista=nueva', $base + ['AE' => 'Cabeza'])->assertStatus(303);
         $record = DB::table('atenciones')->first();
-        $this->assertSame('Cabeza', json_decode($record->datos, true)['AE']);
+        $this->assertArrayNotHasKey('AE', json_decode($record->datos, true));
+        $this->assertSame('Cabeza', RecordCipher::open(json_decode($record->datos, true))['AE']);
         $this->get('/?id='.$record->id.'&vista=imprimir')->assertSee('Zona afectada')->assertSee('Cabeza');
     }
 

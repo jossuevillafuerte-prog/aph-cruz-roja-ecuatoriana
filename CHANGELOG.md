@@ -2,7 +2,32 @@
 
 Formato inspirado en Keep a Changelog. El proyecto aún no tiene versiones etiquetadas; se registran entregas por fecha.
 
-## [Sin publicar como versión] — 2026-12-02
+## [Sin publicar como versión] — 2026-12-02 (correcciones)
+
+Correcciones de la [revisión técnica](docs/revision-tecnologia-2026-12.md). **Antes de `php artisan migrate`, hacer un respaldo verificado**: la migración cifra las fichas y el historial existentes con APP_KEY, y sin esa clave no se recuperan. Requiere el cron de `schedule:run`. Variables nuevas opcionales: `APH_REVERSE_GEOCODING` y `APH_REVERSE_PRECISION`.
+
+### Seguridad
+- Cifrado de aplicación (APP_KEY) del nombre, documento, diagnóstico descrito, código y descripción CIE-10, observaciones, dirección, zona afectada y médico de recepción, y de todo el historial de cambios. Una ficha alterada en la base no se muestra (T6).
+- El Excel por defecto omite los datos identificativos; el completo es una opción explícita, con aviso, y se audita como `exportar-completo` (T9).
+- La dirección automática envía coordenadas con 3 decimales (≈ 110 m) y puede desactivarse (T8).
+- Symfony actualizado (5 avisos de seguridad corregidos) y retirada la librería de segundo factor sin uso (D2, D3).
+- Solo el superadministrador puede operar en ámbito nacional.
+
+### Corregido
+- Los borradores vencidos se eliminan cada día con `aph:purge-drafts` (T3).
+- Dos fichas abiertas a la vez ya no comparten borrador (T4).
+- Una solicitud de cuenta con nombre completo de más de 200 caracteres se rechaza al enviarla y ya no provoca un error al aprobarla (T5).
+- Las fichas de demostración no entran en el panel, el Excel ni el GeoJSON (D5).
+
+### Cambiado
+- La validación de la ficha se dividió en reglas pequeñas, y `LegacyController` y `UsersController` en métodos y servicios (`app/Services/Accounts`) (T1 parcial, T2).
+- Retirado `legacy/dashboard-analitica.php`, que no se usaba (D6).
+
+### Añadido
+- `docs/desarrollo-seguro-con-ia.md`: reglas para desarrollar con un asistente de IA.
+- PHPMD e Infection como dependencias de desarrollo.
+
+## [Sin publicar como versión] — 2026-12-02 (revisión)
 
 Solo documentación; el código de la aplicación no cambia.
 

@@ -37,7 +37,7 @@ php artisan key:generate --force
 php artisan migrate --force
 ```
 
-Respaldar APP_KEY de forma privada. No volver a generarla en actualizaciones ni restauraciones: protege sesiones y códigos HMAC. No ejecutar `migrate:fresh`, `db:wipe`, ni `db:seed` genérico en producción. DatabaseSeeder usa el User de plantilla y no representa el modelo institucional.
+Respaldar APP_KEY de forma privada. No volver a generarla en actualizaciones ni restauraciones: protege sesiones, códigos HMAC y, desde el 02/12/2026, los datos clínicos cifrados de fichas, historial y borradores. **Sin la APP_KEY con la que se cifraron, esos datos no se pueden recuperar.** Guardarla fuera del servidor y fuera de las copias de la base. Para rotarla, usar `APP_PREVIOUS_KEYS` y volver a cifrar; no sustituirla sin más. No ejecutar `migrate:fresh`, `db:wipe`, ni `db:seed` genérico en producción. DatabaseSeeder usa el User de plantilla y no representa el modelo institucional.
 
 ### Catálogo provincial y cuenta nacional en una base vacía
 
@@ -148,7 +148,9 @@ php artisan migrate:status
 
 Revisar cada comando en preproducción con el commit seleccionado. El parámetro opcional APH_REVERSE_URL se lee con getenv en el adaptador: para sobrescribirlo con configuración cacheada debe existir en el entorno real de FPM; añadirlo solo a .env puede no funcionar tras config:cache. El endpoint predeterminado funciona sin esa variable. Ver configuración para esta limitación.
 
-No hay tareas schedule de negocio ni Jobs propios. No instalar Supervisor/cron como si fueran necesarios para guardar fichas. Si posteriormente se implementan tareas, el cron convencional es `* * * * * cd /srv/aph/aph-laravel && php artisan schedule:run` y el trabajador `php artisan queue:work`; deberán agregarse usuario, registros, reinicio y prueba del job real. Actualmente las invitaciones son síncronas.
+Hay una tarea programada: `aph:purge-drafts`, diaria a las 03:15, elimina los borradores con más de 7 días. Requiere el cron del usuario de despliegue: `* * * * * cd /srv/aph/aph-laravel && php artisan schedule:run >> /dev/null 2>&1`. Comprobar con `php artisan schedule:list`. Sin cron, los borradores vencidos siguen ocultos y se eliminan cuando alguien guarda otro borrador. No hay Jobs ni trabajador de colas: las invitaciones son síncronas.
+
+La migración `2026_12_02_132738_seal_sensitive_attention_data` cifra las fichas y el historial existentes. **Hacer un respaldo verificado antes de ejecutar `migrate` en un entorno con datos.** La migración es idempotente y su `down` devuelve los datos a texto claro con la misma APP_KEY. `aph:import` cifra lo importado del piloto en la misma transacción.
 
 ## Actualización y reversión
 

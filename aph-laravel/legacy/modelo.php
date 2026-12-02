@@ -1,6 +1,7 @@
 <?php
 
 declare(strict_types=1);
+use App\Security\RecordCipher;
 use App\Security\Security;
 use Illuminate\Support\Facades\DB;
 
@@ -182,21 +183,62 @@ function catalog(array $province): array
     return $catalog;
 }
 
+/**
+ * Reglas de la ficha. No consulta la base ni genera HTML: cada regla es una función pequeña que añade errores.
+ *
+ * @return array{0: array<string, string>, 1: array<int|string, string>}
+ */
 function validate(array $input, array $catalog, bool $closed, array $previous = [], bool $closing = false): array
 {
-    $data = array_fill_keys(array_keys(FIELDS), '');
     $errors = [];
+    $data = normalizedInput($input, $errors);
+    requireFields($data, $closed ? ($closing ? REQUIRED_TO_CLOSE : CLOSING_FIELDS) : ['B'], $errors);
+    validateFormats($data, $errors);
+    validateOdometer($data, $previous, $errors);
+    validateLists($data, $catalog['lists'], $previous, $errors);
+    validateDocument($data, $previous, $closed, $errors);
+    if (isset($catalog['aph'][$data['C']])) {
+        $data['A'] = substr($data['C'], 0, 3);
+        [$data['D'], $data['E']] = $catalog['aph'][$data['C']];
+    }
+    $data = withDiagnosis($data, $previous, $errors);
+    if ($data['AE'] !== '' && ! isset(BODY_ZONES[$data['AE']])) {
+        addFieldError($errors, 'AE', 'Selecciona una zona afectada de la lista.');
+    }
+
+    return [$data, $errors];
+}
+
+/**
+ * @return array<string, string>
+ */
+function normalizedInput(array $input, array &$errors): array
+{
+    $data = array_fill_keys(array_keys(FIELDS), '');
     foreach (array_diff(array_keys(FIELDS), DERIVED) as $key) {
         $data[$key] = trim(is_string($input[$key] ?? null) ? $input[$key] : '');
         if (strlen($data[$key]) > 4000) {
             addFieldError($errors, $key, fieldLabel($key).': supera los 4000 caracteres admitidos.');
         }
     }
-    foreach ($closed ? ($closing ? REQUIRED_TO_CLOSE : CLOSING_FIELDS) : ['B'] as $key) {
+
+    return $data;
+}
+
+/**
+ * @param  list<string>  $keys
+ */
+function requireFields(array $data, array $keys, array &$errors): void
+{
+    foreach ($keys as $key) {
         if ($data[$key] === '') {
             addFieldError($errors, $key, 'Completa «'.fieldLabel($key).'».');
         }
     }
+}
+
+function validateFormats(array $data, array &$errors): void
+{
     if ($data['B'] !== '') {
         $date = DateTimeImmutable::createFromFormat('!Y-m-d', $data['B']);
         if (! $date || $date->format('Y-m-d') !== $data['B']) {
@@ -214,56 +256,78 @@ function validate(array $input, array $catalog, bool $closed, array $previous = 
             addFieldError($errors, $key, fieldLabel($key).': ingresa un número igual o mayor que 0.');
         }
     }
-    $odometerChanged = $data['Z'] !== ($previous['Z'] ?? '') || $data['AA'] !== ($previous['AA'] ?? '');
-    if ($odometerChanged && is_numeric($data['Z']) && is_numeric($data['AA']) && (float) $data['AA'] < (float) $data['Z']) {
+}
+
+function validateOdometer(array $data, array $previous, array &$errors): void
+{
+    $changed = $data['Z'] !== ($previous['Z'] ?? '') || $data['AA'] !== ($previous['AA'] ?? '');
+    if ($changed && is_numeric($data['Z']) && is_numeric($data['AA']) && (float) $data['AA'] < (float) $data['Z']) {
         addFieldError($errors, 'AA', 'El kilometraje de llegada debe ser igual o mayor que el de salida.');
     }
-    foreach ($catalog['lists'] as $key => $options) {
+}
+
+/**
+ * Evento y cantón heredados de fichas antiguas se aceptan aunque ya no estén en el catálogo.
+ *
+ * @param  array<string, list<string>>  $lists
+ */
+function validateLists(array $data, array $lists, array $previous, array &$errors): void
+{
+    foreach ($lists as $key => $options) {
         $legacyValue = in_array($key, ['F', 'G'], true) && $data[$key] === ($previous[$key] ?? null);
         if (! $legacyValue && $data[$key] !== '' && ! in_array($data[$key], $options, true)) {
             addFieldError($errors, $key, fieldLabel($key).': selecciona una opción de la lista.');
         }
     }
+}
+
+/**
+ * El formato del documento se revisa al crear la ficha o al cambiarlo; al cerrar, siempre se exige el número.
+ */
+function validateDocument(array $data, array $previous, bool $closed, array &$errors): void
+{
     $noDocument = ['', 'No identificado', 'Rehusa identificarse'];
-    $documentChanged = $data['M'] !== ($previous['M'] ?? '') || $data['N'] !== ($previous['N'] ?? '');
-    if ($documentChanged || ! $previous) {
-        if (in_array($data['M'], $noDocument, true) && $data['N'] !== '') {
-            addFieldError($errors, 'N', 'Selecciona un tipo de documento antes de ingresar su número.');
-        } elseif ($data['N'] !== '' && $data['M'] === 'Cédula de identidad' && ! preg_match('/\A[0-9]{10}\z/', $data['N'])) {
-            addFieldError($errors, 'N', 'La cédula ecuatoriana debe contener exactamente 10 dígitos.');
-        } elseif ($data['N'] !== '' && ! preg_match('/\A(?=.*[A-Za-z0-9])[A-Za-z0-9 .\/-]{1,80}\z/', $data['N'])) {
-            addFieldError($errors, 'N', 'Ingresa el número tal como aparece en el documento (letras, números, espacios, puntos, barras o guiones).');
-        } elseif ($closed && ! in_array($data['M'], $noDocument, true) && $data['N'] === '') {
-            addFieldError($errors, 'N', 'Completa el número del documento seleccionado para cerrar la atención.');
-        }
-    } elseif ($closed && ! in_array($data['M'], $noDocument, true) && $data['N'] === '') {
-        addFieldError($errors, 'N', 'Completa el número del documento seleccionado para cerrar la atención.');
+    $documentChanged = ! $previous || $data['M'] !== ($previous['M'] ?? '') || $data['N'] !== ($previous['N'] ?? '');
+    $message = match (true) {
+        ! $documentChanged || $data['N'] === '' => null,
+        in_array($data['M'], $noDocument, true) => 'Selecciona un tipo de documento antes de ingresar su número.',
+        $data['M'] === 'Cédula de identidad' && ! preg_match('/\A[0-9]{10}\z/', $data['N']) => 'La cédula ecuatoriana debe contener exactamente 10 dígitos.',
+        ! preg_match('/\A(?=.*[A-Za-z0-9])[A-Za-z0-9 .\/-]{1,80}\z/', $data['N']) => 'Ingresa el número tal como aparece en el documento (letras, números, espacios, puntos, barras o guiones).',
+        default => null,
+    };
+    if ($message === null && $closed && ! in_array($data['M'], $noDocument, true) && $data['N'] === '') {
+        $message = 'Completa el número del documento seleccionado para cerrar la atención.';
     }
-    if (isset($catalog['aph'][$data['C']])) {
-        $data['A'] = substr($data['C'], 0, 3);
-        [$data['D'], $data['E']] = $catalog['aph'][$data['C']];
+    if ($message !== null) {
+        addFieldError($errors, 'N', $message);
     }
-    if ($data['U'] !== '') {
-        $code = preg_match('/\A[A-Z][0-9]{2}(?:\.?[A-Z0-9]+)?\z/i', $data['U'])
-            ? str_replace('.', '', strtoupper($data['U'])) : '';
-        foreach ($code === '' ? [] : diagnoses() as $item) {
-            if ($item['codigo'] === $code) {
-                $data['U'] = $item['codigo'];
-                $data['V'] = $item['descripcion'];
-                break;
-            }
-        }
-        if ($data['V'] === '' && $data['U'] === ($previous['U'] ?? null)) {
-            $data['V'] = $previous['V'] ?? '';
-        } elseif ($data['V'] === '') {
-            addFieldError($errors, 'U', 'Selecciona un código CIE-10 de la lista.');
+}
+
+/**
+ * Normaliza el código CIE-10 y completa su descripción oficial; un código antiguo sin cambios conserva la suya.
+ *
+ * @return array<string, string>
+ */
+function withDiagnosis(array $data, array $previous, array &$errors): array
+{
+    if ($data['U'] === '') {
+        return $data;
+    }
+    $code = preg_match('/\A[A-Z][0-9]{2}(?:\.?[A-Z0-9]+)?\z/i', $data['U']) ? str_replace('.', '', strtoupper($data['U'])) : '';
+    foreach ($code === '' ? [] : diagnoses() as $item) {
+        if ($item['codigo'] === $code) {
+            $data['U'] = $item['codigo'];
+            $data['V'] = $item['descripcion'];
+            break;
         }
     }
-    if ($data['AE'] !== '' && ! isset(BODY_ZONES[$data['AE']])) {
-        addFieldError($errors, 'AE', 'Selecciona una zona afectada de la lista.');
+    if ($data['V'] === '' && $data['U'] === ($previous['U'] ?? null)) {
+        $data['V'] = $previous['V'] ?? '';
+    } elseif ($data['V'] === '') {
+        addFieldError($errors, 'U', 'Selecciona un código CIE-10 de la lista.');
     }
 
-    return [$data, $errors];
+    return $data;
 }
 
 function locationKeys(): array
@@ -316,9 +380,27 @@ function changesBetween(array $previous, array $data): array
     return $changes;
 }
 
+/**
+ * Lee `atenciones.datos` y descifra los campos sensibles (ver App\Security\RecordCipher).
+ *
+ * @return array<string, mixed>
+ */
+function decodeRecord(string $json): array
+{
+    return RecordCipher::open(json_decode($json, true, 512, JSON_THROW_ON_ERROR));
+}
+
+/**
+ * @param  array<string, mixed>  $data
+ */
+function encodeRecord(array $data): string
+{
+    return json_encode(RecordCipher::seal($data), JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+}
+
 function save(PDO $db, string $province, ?array $record, array $data, string $state, string $reason, ?int $resourceId, array $operator, ?int $owner, ?string $requestId = null): int
 {
-    $encoded = json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+    $encoded = encodeRecord($data);
     try {
         return DB::transaction(function () use ($db, $province, $record, $data, $encoded, $state, $reason, $resourceId, $operator, $owner, $requestId): int {
             if ($record) {
@@ -333,14 +415,14 @@ function save(PDO $db, string $province, ?array $record, array $data, string $st
                     ->execute([$state, $encoded, $province, $resourceId, $owner, $requestId]);
                 $id = (int) $db->lastInsertId();
             }
-            $previous = $record ? json_decode($record['datos'], true, 512, JSON_THROW_ON_ERROR) : [];
+            $previous = $record ? decodeRecord($record['datos']) : [];
             $changes = ['estado' => [$record['estado'] ?? '', $state]];
             if (($record['recurso_id'] ?? null) !== $resourceId) {
                 $changes['Vínculo de recurso'] = [(string) ($record['recurso_id'] ?? ''), (string) $resourceId];
             }
             $changes += changesBetween($previous, $data);
             $db->prepare('INSERT INTO cambios (atencion,fecha,autor,motivo,detalle) VALUES (?,?,?,?,?)')
-                ->execute([$id, date('c'), accountLabel($operator), $reason, json_encode($changes, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE)]);
+                ->execute([$id, date('c'), accountLabel($operator), $reason, RecordCipher::sealChanges($changes)]);
             Security::event('application_write', null, 'atencion:'.$id);
 
             return $id;
@@ -362,7 +444,7 @@ function repeatedRequest(PDO $db, string $province, string $requestId, array $da
     if (! $existing) {
         return null;
     }
-    if ($existing['estado'] !== $state || json_decode($existing['datos'], true, 512, JSON_THROW_ON_ERROR) != $data) {
+    if ($existing['estado'] !== $state || decodeRecord($existing['datos']) != $data) {
         throw new DomainException('Esta atención ya se guardó con otros datos y lo que ves aquí no se guardó. Ábrela desde Atenciones para corregirla (registro '.$existing['id'].').');
     }
 
@@ -382,7 +464,7 @@ function deleteAttention(PDO $db, string $province, array $record, array $accoun
             return false;
         }
         $db->prepare('INSERT INTO cambios (atencion,fecha,autor,motivo,detalle) VALUES (?,?,?,?,?)')
-            ->execute([$record['id'], $date, accountLabel($account), 'Eliminación de atención', json_encode(['Visibilidad' => ['Activa', 'Eliminada']], JSON_THROW_ON_ERROR)]);
+            ->execute([$record['id'], $date, accountLabel($account), 'Eliminación de atención', RecordCipher::sealChanges(['Visibilidad' => ['Activa', 'Eliminada']])]);
         Security::event('application_write', null, 'eliminar:'.$record['id']);
         DB::commit();
 
@@ -426,7 +508,7 @@ function dashboardPeriod(array $query): array
  */
 function dashboardRecords(PDO $db, string $province, array $period): array
 {
-    $conditions = ['a.eliminado IS NULL'];
+    $conditions = ['a.eliminado IS NULL', "JSON_EXTRACT(a.datos, '$.demo_lote') IS NULL"];
     $parameters = [];
     if ($province !== '') {
         $conditions[] = 'a.provincia=?';
