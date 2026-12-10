@@ -21,9 +21,10 @@ Actualizado: 2 de diciembre de 2026, tras la revisión técnica para despliegue 
 | Índice y control de documentación | docs/README.md y esta matriz |
 | Revisión para servidor institucional | revision-tecnologia-2026-12.md: observaciones de Tecnología verificadas, estado de cada corrección y plan por fases |
 | Método de desarrollo con IA | desarrollo-seguro-con-ia.md: reglas, herramientas de verificación y límites |
+| Auditoría normativa | auditoria-normativa.md: hallazgos N1–N10, matriz OWASP ASVS 5.0 nivel 2 y matriz legal (LOPDP, salud, IFRC) |
 
 ## Condiciones aún abiertas
 
-No faltan secciones documentales de la lista, pero **no se declara terminado el despliegue ni la gestión institucional**. Deben asignarse alojamiento/dominio/SMTP, responsables y canal de soporte, retención, RPO/RTO y aprobación de riesgos. Los procedimientos Linux/Nginx y restauración son guías, no ensayos realizados en un servidor inexistente. Falta ejecutar aceptación productiva, carga y evaluación independiente. No hay certificación ISO.
+No faltan secciones documentales de la lista, pero **no se declara terminado el despliegue ni la gestión institucional**. Deben asignarse alojamiento/dominio/SMTP, responsables y canal de soporte, retención, RPO/RTO y aprobación de riesgos. Los procedimientos Linux/Nginx y restauración son guías, no ensayos realizados en un servidor inexistente. Falta ejecutar aceptación productiva, carga y evaluación independiente. No hay certificación ISO. La [auditoría normativa](auditoria-normativa.md) deja pendientes el segundo factor (N6), la política de contraseñas (N7) y las decisiones de su matriz legal.
 
 Se verificaron inventario de rutas y metadatos SQL de solo estructura; los enlaces y diagramas se revisan en la entrega. No se cambiaron datos clínicos ni código de negocio para documentar. La revisión previa de brechas está conservada como antecedente histórico.

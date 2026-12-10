@@ -12,4 +12,5 @@
 @if(str_starts_with((string) config('institution.powerbi_url'), 'https://'))<a class="button" href="{{ config('institution.powerbi_url') }}" target="_blank" rel="noopener noreferrer">Ver tablero Power BI<span class="visually-hidden"> (abre en otra pestaña)</span></a>@endif
 </div>
 <p class="auth-help"><small>¿Olvidaste tu contraseña? Contacta al superadministrador nacional.</small></p>
+@if(str_starts_with((string) config('institution.privacy_url'), 'https://'))<p class="auth-help"><small><a href="{{ config('institution.privacy_url') }}" target="_blank" rel="noopener noreferrer">Aviso de privacidad<span class="visually-hidden"> (abre en otra pestaña)</span></a></small></p>@endif
 @endsection

@@ -9,3 +9,4 @@ Artisan::command('inspire', function () {
 
 // Requiere el cron del servidor: * * * * * php artisan schedule:run (ver docs/instalacion-vps.md).
 Schedule::command('aph:purge-drafts')->dailyAt('03:15')->withoutOverlapping();
+Schedule::command('aph:purge-retained')->dailyAt('03:30')->withoutOverlapping();

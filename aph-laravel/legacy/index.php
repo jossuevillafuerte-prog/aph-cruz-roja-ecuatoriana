@@ -36,11 +36,6 @@ if ($view === 'avatar') {
 }
 $isAdmin = $user->role === 'superadmin';
 
-$operatorView = $view === 'operadores';
-if ($operatorView && ! $isAdmin) {
-    aphStatus(403);
-    aphExit('Esta cuenta no tiene permiso para realizar esta acción.');
-}
 if ($view === 'direccion') {
     if ($_SERVER['REQUEST_METHOD'] !== 'POST' || ! is_string($_POST['_token'] ?? null)
         || ! hash_equals($_SESSION['token'], $_POST['_token'])) {
@@ -107,7 +102,7 @@ if ($resourceView && isset($_GET['id'])) {
         aphExit('Recurso no encontrado.');
     }
 }
-if (! $resourceView && ! $operatorView && isset($_GET['id'])) {
+if (! $resourceView && isset($_GET['id'])) {
     $query = $db->prepare('SELECT * FROM atenciones WHERE id=? AND provincia=? AND eliminado IS NULL');
     $query->execute([$id ?: 0, $province]);
     $record = $query->fetch();
@@ -157,13 +152,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['token'] = request()->session()->token();
             }
             aphHeader('Location: ?vista=perfil&guardado=1', true, 303);
-            aphExit();
-        }
-        aphStatus(422);
-    } elseif ($operatorView) {
-        $errors = manageOperators($db, $province, $_POST);
-        if (! $errors) {
-            aphHeader('Location: ?vista=operadores&guardado=1', true, 303);
             aphExit();
         }
         aphStatus(422);
@@ -286,7 +274,7 @@ $statusClasses = ['Pendiente' => 'pending', 'Cerrada' => 'closed'];
 $dashboardView = $view === '' && ! isset($_GET['estado']) && ! isset($_GET['eliminada']) && ! $editing;
 $navigation = [
     ['dashboard', $isAdmin ? '/national' : './', 'Panel principal', $dashboardView],
-    ['list', $isAdmin ? '/national?view=atenciones' : '?vista=atenciones', 'Atenciones', ! $dashboardView && ! $profileView && ! $resourceView && ! $operatorView],
+    ['list', $isAdmin ? '/national?view=atenciones' : '?vista=atenciones', 'Atenciones', ! $dashboardView && ! $profileView && ! $resourceView],
     ['ambulance', $isAdmin ? '/?vista=recursos&select_province=1' : '?vista=recursos', 'Recursos', $resourceView],
     ['profile', '?vista=perfil', 'Mi perfil', $profileView],
 ];
@@ -359,8 +347,6 @@ if ($isAdmin) {
     <?php require __DIR__.'/dashboard-vista.php'; ?>
 <?php } elseif ($profileView) { ?>
     <?php require __DIR__.'/perfil-vista.php'; ?>
-<?php } elseif ($operatorView) { ?>
-    <?php require __DIR__.'/operadores-vista.php'; ?>
 <?php } elseif ($resourceView) { ?>
 
     <div class="heading"><h1>Recursos de <?= h($territory['nombre']) ?></h1></div>
@@ -448,9 +434,7 @@ if ($isAdmin) {
             <td><?= h($values['B']) ?></td><td><?= h($values['G'] ?: '—') ?></td>
             <td><?= h($values['C'] ?: '—') ?></td><td><span class="badge status <?= $statusClasses[$item['estado']] ?>"><?= icon($item['estado'] === 'Cerrada' ? 'check' : 'clock') ?> <?= h($item['estado']) ?></span></td>
             <td><div class="row-actions">
-                <?php if (true) { ?>
-                    <a class="button icon-button" href="?id=<?= h($item['id']) ?>&amp;return_estado=<?= h($filter) ?>&amp;return_page=<?= h($page) ?>" aria-label="Editar hoja <?= h($values['K'] ?: 'sin número') ?>"><?= icon('edit') ?></a>
-                <?php } ?>
+                <a class="button icon-button" href="?id=<?= h($item['id']) ?>&amp;return_estado=<?= h($filter) ?>&amp;return_page=<?= h($page) ?>" aria-label="Editar hoja <?= h($values['K'] ?: 'sin número') ?>"><?= icon('edit') ?></a>
                 <button type="button" class="button icon-button danger emphasis" data-delete-action="/?vista=eliminar&amp;id=<?= h($item['id']) ?>" data-version="<?= h($item['version']) ?>" data-province="<?= h($province) ?>" data-sheet="<?= h($values['K']) ?>" aria-label="Eliminar hoja <?= h($values['K'] ?: 'sin número') ?>"><?= icon('delete') ?></button>
                 <a class="button icon-button" href="?vista=imprimir&amp;id=<?= h($item['id']) ?>" aria-label="Imprimir hoja <?= h($values['K'] ?: 'sin número') ?> o guardar como PDF"><?= icon('print') ?></a>
             </div></td></tr>

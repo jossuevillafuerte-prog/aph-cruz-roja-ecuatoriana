@@ -4,11 +4,12 @@ Versiones del lock revisado el 17 de noviembre de 2026. No todas las herramienta
 
 | Paquete PHP directo | Versión fijada | Ámbito |
 | --- | --- | --- |
-| laravel/framework | v13.40.0 | Producción |
+| laravel/framework | v13.46.0 | Producción (actualizado el 8 dic 2026 por 16 avisos de seguridad) |
 | laravel/tinker | v3.0.2 | Producción |
 | fakerphp/faker | v1.24.1 | Desarrollo |
 | infection/infection | 0.35.15 | Desarrollo (pruebas de mutación; requiere PCOV) |
 | phpmd/phpmd | 3.0.0 | Desarrollo (complejidad) |
+| larastan/larastan | v3.16.0 | Desarrollo (análisis estático, `phpstan.neon`) |
 | laravel/boost | v2.10.4 | Desarrollo |
 | laravel/pail | v1.2.7 | Desarrollo |
 | laravel/pao | v1.1.5 | Desarrollo |

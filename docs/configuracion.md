@@ -31,10 +31,13 @@ Plantilla: `aph-laravel/.env.example`. Nunca publicar .env, APP_KEY, contraseña
 | MAIL_USERNAME / PASSWORD | Credenciales SMTP | Sin secretos en repo | Gestor privado de secretos |
 | MAIL_FROM_ADDRESS / NAME | Remitente | Ficticio | Remitente autorizado pendiente |
 | APH_INVITATIONS_ENABLED | Permite envío de activaciones | false | true solo después de prueba real |
-| APH_MAP_TILES / ATTRIBUTION | Teselas y atribución | OSM de referencia | Proveedor aprobado y capacidad evaluada |
+| APH_MAP_TILES / ATTRIBUTION | Teselas y atribución. La CSP admite imágenes del host de esta URL | OSM de referencia | Proveedor aprobado y capacidad evaluada |
 | APH_REVERSE_URL | Endpoint inverso opcional | Default Nominatim | Se lee vía getenv; configurar entorno FPM al sobrescribir |
 | APH_REVERSE_GEOCODING | Dirección automática desde el punto marcado | true | `false` si la institución no aprueba enviar coordenadas al proveedor |
 | APH_REVERSE_PRECISION | Decimales de las coordenadas enviadas al proveedor (2–5) | 3 (≈ 110 m) | Según decisión institucional; las coordenadas guardadas no se redondean |
+| APH_PRIVACY_URL | Aviso de privacidad institucional (https) enlazado en el inicio de sesión y la solicitud de cuenta | Vacío (sin enlace) | URL del aviso aprobado |
+| APH_RETENTION_REQUESTS_DAYS | Días que se conserva una solicitud de cuenta resuelta | 90 | Plazo aprobado; vacío conserva sin plazo |
+| APH_RETENTION_SECURITY_EVENTS_DAYS | Días que se conservan los eventos de seguridad | Vacío (sin plazo) | Plazo aprobado por la institución |
 | AWS_*, REDIS_*, MEMCACHED_HOST, BROADCAST_CONNECTION | Opciones de plantilla | No necesarias para piloto | No son servicios implementados por el solo hecho de figurar en .env |
 | VITE_APP_NAME | Build Vite opcional | Nombre | Solo si se construye ese frontend |
 

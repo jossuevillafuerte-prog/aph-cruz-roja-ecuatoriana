@@ -6,8 +6,6 @@ use App\Security\Security;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
-const OPERATOR_ROLES = ['Técnico APH', 'Operador de cabina APH'];
-
 function findAccount(PDO $db, string $province, string $username): ?array
 {
     $u = Auth::user();
@@ -28,11 +26,6 @@ function credential(array $account): string
 function accountLabel(array $account): string
 {
     return $account['nombre'].' ('.$account['usuario'].')';
-}
-
-function validOperatorPassword(string $password): bool
-{
-    return PasswordPolicy::accepts($password);
 }
 
 function saveProfile(PDO $db, string $province, array $account, array $input, ?array $upload): array

@@ -6,7 +6,7 @@
         "directories": ["app", "legacy"]
     },
     "threads": 1,
-    "timeout": 120,
+    "timeout": 600,
     "logs": {
         "text": "storage/logs/infection.log",
         "summary": "storage/logs/infection-summary.log"

@@ -411,4 +411,62 @@ class AccessSecurityTest extends TestCase
         $this->get('http://example.test/login')->assertForbidden();
         $this->get('https://example.test/login')->assertOk()->assertHeader('Strict-Transport-Security', 'max-age=31536000')->assertHeader('X-Frame-Options', 'DENY');
     }
+
+    public function test_content_security_policy_allows_only_own_resources_and_the_tile_server(): void
+    {
+        config(['maps.tiles' => 'https://{s}.tiles.example.org/{z}/{x}/{y}.png']);
+        $policy = $this->get('/login')->assertOk()->headers->get('Content-Security-Policy');
+
+        $this->assertStringContainsString("script-src 'self';", $policy);
+        $this->assertStringContainsString("style-src 'self';", $policy);
+        $this->assertStringContainsString("img-src 'self' data: https://*.tiles.example.org;", $policy);
+        $this->assertStringContainsString("frame-ancestors 'none'", $policy);
+        $this->assertStringNotContainsString('unsafe', $policy);
+    }
+
+    public function test_retention_purges_only_data_past_its_term(): void
+    {
+        config(['institution.retention.registration_requests_days' => 90, 'institution.retention.security_events_days' => 365]);
+        $request = ['first_name' => 'Ana', 'last_name' => 'Prueba', 'username' => 'ana', 'email' => 'ana@azuay.cruzroja.org.ec', 'province' => 'azuay'];
+        DB::table('registration_requests')->insert([
+            $request + ['status' => 'rejected', 'reviewed_at' => now()->subDays(91)],
+            $request + ['status' => 'approved', 'reviewed_at' => now()->subDays(10)],
+            $request + ['status' => 'pending', 'reviewed_at' => null],
+        ]);
+        DB::table('account_invitations')->insert([
+            ['account_id' => $this->tech, 'ticket_hash' => str_repeat('a', 64), 'code_hash' => 'x', 'attempts' => 0, 'expires_at' => now()->subMinute(), 'sent_at' => now()->subMinutes(11)],
+            ['account_id' => $this->admin, 'ticket_hash' => str_repeat('b', 64), 'code_hash' => 'x', 'attempts' => 0, 'expires_at' => now()->addMinutes(5), 'sent_at' => now()],
+        ]);
+        DB::table('security_events')->insert([
+            ['event' => 'login_failed', 'created_at' => now()->subDays(366)],
+            ['event' => 'login_success', 'created_at' => now()->subDays(364)],
+        ]);
+
+        $this->artisan('aph:purge-retained')->expectsOutputToContain('Invitaciones vencidas: 1. Solicitudes resueltas: 1. Eventos de seguridad: 1.')->assertSuccessful();
+
+        $this->assertSame(['approved', 'pending'], DB::table('registration_requests')->orderBy('status')->pluck('status')->all());
+        $this->assertSame([$this->admin], DB::table('account_invitations')->pluck('account_id')->all());
+        $this->assertSame(['login_success'], DB::table('security_events')->pluck('event')->all());
+    }
+
+    public function test_retention_keeps_everything_when_no_term_is_configured(): void
+    {
+        config(['institution.retention.registration_requests_days' => null, 'institution.retention.security_events_days' => null]);
+        DB::table('registration_requests')->insert(['first_name' => 'Ana', 'last_name' => 'Prueba', 'username' => 'ana', 'email' => 'ana@azuay.cruzroja.org.ec', 'province' => 'azuay', 'status' => 'rejected', 'reviewed_at' => now()->subYears(5)]);
+        DB::table('security_events')->insert(['event' => 'login_failed', 'created_at' => now()->subYears(5)]);
+
+        $this->artisan('aph:purge-retained')->assertSuccessful();
+
+        $this->assertSame(1, DB::table('registration_requests')->count());
+        $this->assertSame(1, DB::table('security_events')->count());
+    }
+
+    public function test_registration_explains_data_use_and_links_privacy_notice_when_configured(): void
+    {
+        $this->get('/register')->assertOk()->assertSee('Usamos estos datos solo para revisar la solicitud')->assertDontSee('Aviso de privacidad');
+
+        config(['institution.privacy_url' => 'https://example.test/privacidad', 'institution.retention.registration_requests_days' => 90]);
+        $this->get('/register')->assertSee('se elimina a los 90 días')->assertSee('href="https://example.test/privacidad"', false);
+        $this->get('/login')->assertSee('href="https://example.test/privacidad"', false);
+    }
 }

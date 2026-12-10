@@ -106,7 +106,7 @@ Actualizado el 2 de diciembre de 2026, sin publicar todavía. 101 pruebas autom�
 | D1 | **Corregido** | Documentación de borradores. | — |
 | D2 | **Corregido** | Symfony actualizado; `composer audit` sin avisos. | Suite completa |
 | D3 | **Corregido** | `pragmarx/google2fa` retirada. | Suite completa |
-| D4 | **Pendiente** | Infection no se volvió a ejecutar tras los cambios (tarda más de 3 horas en un solo hilo). | — |
+| D4 | **Parcial** | Infection el 8 de diciembre sobre `app/Security`, `app/Services/AttentionDrafts.php` y `app/Services/Accounts`: 380 mutantes, 320 detectados, 0 sin detectar, 2 con error de sintaxis y 58 que superaron el tiempo límite (57 en `AttentionDrafts`, 1 en `PasswordPolicy`). `AccountInvitations` ya no tiene ninguno. Los 57 de `AttentionDrafts` llegaron seguidos al final de una ejecución de casi 5 horas, incluidos cambios sin efecto (profundidad JSON 512→511), por lo que parecen del equipo y no de las pruebas. | Repetir solo `AttentionDrafts` en un equipo dedicado. |
 | D5 | **Corregido** | Las fichas con `demo_lote` no entran en el panel, el Excel ni el GeoJSON; siguen visibles en el listado con su aviso. | `test_demo_records_stay_out_of_the_panel_and_the_map_export` |
 | D6 | **Corregido** | Archivo muerto retirado. | — |
 

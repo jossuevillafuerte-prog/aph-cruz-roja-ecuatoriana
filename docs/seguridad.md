@@ -6,7 +6,7 @@ Revisión técnica documental: 25 de noviembre de 2026. Sustituye las referencia
 
 | Control | Implementación y límite |
 | --- | --- |
-| Autenticación | Guard web de Laravel, provider propio y accounts; usuario/contraseña, sin MFA ni Recordarme. |
+| Autenticación | Guard web de Laravel, provider propio y accounts; usuario/contraseña, sin MFA ni Recordarme. La falta de MFA no cumple ASVS nivel 2 ([auditoría normativa](auditoria-normativa.md), N6). |
 | Contraseña nueva | 8–72 caracteres ASCII; mayúscula, minúscula, número y símbolo de `. @ _ - ! # $ %`; sin espacios, tildes ni ñ. La política no se aplica retroactivamente a hashes importados. |
 | Hash | Hash::make o password_hash bcrypt en adaptador. Máximo 72 evita truncamiento bcrypt. El provider no rehashea automáticamente al login. |
 | Contraseñas filtradas | Prefijo SHA-1 de cinco caracteres a Pwned Passwords; cotejo local de sufijo. Rechazo ante filtración o indisponibilidad; no se envía contraseña completa. |
@@ -17,7 +17,7 @@ Revisión técnica documental: 25 de noviembre de 2026. Sustituye las referencia
 | Cookies | HttpOnly, SameSite Strict, Secure en producción, sin contraseña almacenada. HTTP local tiene excepción explícita. |
 | Logout | POST+CSRF, invalidación de sesión y renovación de token; comunicación entre pestañas. |
 | Autorización | Middleware nacional y consultas limitadas por provincia; edición/eliminación de cualquier ficha del ámbito, con auditoría. |
-| Cabeceras | no-store, nosniff, X-Frame-Options DENY, strict-origin, HSTS bajo HTTPS y Permissions-Policy. No CSP propia entregada. |
+| Cabeceras | no-store, nosniff, X-Frame-Options DENY, strict-origin, HSTS bajo HTTPS, Permissions-Policy y CSP propia: scripts, estilos y conexiones solo del sitio; imágenes también del servidor de teselas configurado. Sin `X-Powered-By`. |
 | Entrada y salida | Validación de campos/catálogos, consultas parametrizadas y escape HTML en vistas. |
 | Edición de cuentas | Correo único, dominios exactos, hash solo si nueva clave, revocación de sesiones/invitaciones, no suspenderse a sí mismo ni dejar el sistema sin un superadministrador con acceso; un correo verificado no cambia con las invitaciones deshabilitadas. |
 | Auditoría | cambios para fichas; security_events para acceso, salidas y administración. Las escrituras de fichas, recursos y perfil se registran en la misma transacción; los rechazos usan application_write_rejected o record_access_denied. No almacén inmutable independiente. |
@@ -32,7 +32,8 @@ Email institucional valida pertenencia a una lista, no existencia del buzón ni 
 | Coordenadas | JSON de ficha, geocodificación y salidas | Referencia aproximada; evitar difusión no autorizada. |
 | Identidades de personal | accounts, operadores, perfiles | Gestión de altas/bajas y exactitud de roles. |
 | Credenciales | Hashes de accounts/operadores/usuarios | No exportar ni exponer; APP_KEY fuera de repositorio. |
-| Sesiones y eventos | sessions, security_events, logs | Acceso de soporte restringido y retención definida. |
+| Sesiones y eventos | sessions, security_events, logs | Acceso de soporte restringido. `aph:purge-retained` borra los eventos de seguridad solo si se define `APH_RETENTION_SECURITY_EVENTS_DAYS`. |
+| Solicitudes e invitaciones | registration_requests, account_invitations | `aph:purge-retained` borra cada día las invitaciones vencidas y las solicitudes resueltas hace más de `APH_RETENTION_REQUESTS_DAYS` días (90). |
 
 Desde el 02/12/2026 la aplicación cifra con APP_KEY (AES-256-CBC con MAC, `App\Security\RecordCipher`) el nombre, documento, diagnóstico descrito, código y descripción CIE-10, observaciones, dirección del evento, zona afectada y médico de recepción de cada ficha, y el detalle completo de `cambios`. Quedan en claro, para el panel y los filtros SQL: fecha, hora, cantón, código APH, evento, sexo, edad, nacionalidad, condición, discapacidad, recurso, destino, kilometrajes, combustibles y coordenadas. Una ficha alterada en la base no se muestra (falla la verificación del MAC). Quien tenga la base **y** la APP_KEY puede leer todo: custodiarlas por separado. El volumen y las copias externas cifradas dependen de infraestructura pendiente. PDF/XLSX/GeoJSON dejan el control de acceso de la aplicación al descargarse: custodiar destino, impresión y compartición. El Excel normal omite nombre, documento, dirección, diagnóstico descrito, observaciones y médico de recepción; el completo exige una acción explícita y se audita como `exportar-completo:<provincia>`. La dirección automática envía al proveedor solo coordenadas redondeadas (3 decimales por defecto) y puede desactivarse con `APH_REVERSE_GEOCODING=false`.
 

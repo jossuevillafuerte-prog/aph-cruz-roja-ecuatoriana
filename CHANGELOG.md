@@ -2,6 +2,23 @@
 
 Formato inspirado en Keep a Changelog. El proyecto aún no tiene versiones etiquetadas; se registran entregas por fecha.
 
+## [Sin publicar como versión] — 2026-12-08 (auditoría ampliada)
+
+Resultado de la [auditoría normativa](docs/auditoria-normativa.md) (N1–N10). Requiere el cron de `schedule:run`. Variables nuevas opcionales: `APH_PRIVACY_URL`, `APH_RETENTION_REQUESTS_DAYS` (90 por defecto) y `APH_RETENTION_SECURITY_EVENTS_DAYS`.
+
+### Seguridad
+- Laravel actualizado a 13.46.0 (16 avisos publicados, uno de severidad alta) (N1).
+- Política de seguridad de contenido (CSP) sin scripts ni estilos en línea; retirada la cabecera `X-Powered-By` (N2).
+
+### Corregido
+- Retirado código inalcanzable que llamaba a una función inexistente (`manageOperators`), la vista de operadores y la plantilla `welcome` sin uso (N3).
+- Las invitaciones vencidas, las solicitudes de cuenta resueltas y, si se configura, los eventos de seguridad se eliminan cada día con `aph:purge-retained` (N4).
+
+### Añadido
+- Aviso breve sobre el uso de los datos en la solicitud de cuenta y enlace configurable al aviso de privacidad institucional (N5).
+- `docs/auditoria-normativa.md`: hallazgos, matriz OWASP ASVS 5.0 nivel 2 y matriz legal (LOPDP, salud, IFRC).
+- Larastan (nivel 6) como dependencia de desarrollo.
+
 ## [Sin publicar como versión] — 2026-12-02 (correcciones)
 
 Correcciones de la [revisión técnica](docs/revision-tecnologia-2026-12.md). **Antes de `php artisan migrate`, hacer un respaldo verificado**: la migración cifra las fichas y el historial existentes con APP_KEY, y sin esa clave no se recuperan. Requiere el cron de `schedule:run`. Variables nuevas opcionales: `APH_REVERSE_GEOCODING` y `APH_REVERSE_PRECISION`.
